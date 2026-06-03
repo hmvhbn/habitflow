@@ -1,0 +1,13 @@
+{
+  "name": "habitflow",
+  "private": true,
+  "scripts": {
+    "dev:all": "concurrently -k -n be,fe -c yellow,cyan \"npm run dev:be\" \"npm run dev:fe:wait\"",
+    "dev:be": "cd backend && uvicorn app:app --reload --port 8200",
+    "dev:fe": "npm --prefix frontend run dev",
+    "dev:fe:wait": "./scripts/wait-for-backend.sh && npm --prefix frontend run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
