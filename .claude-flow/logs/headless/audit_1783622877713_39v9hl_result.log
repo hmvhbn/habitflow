@@ -1,0 +1,109 @@
+[2026-07-09T18:49:05.216Z] RESULT
+============================================================
+{
+  "success": true,
+  "output": "```json\n{\n  \"vulnerabilities\": [\n    {\n      \"severity\": \"high\",\n      \"file\": \"backend/app.py\",\n      \"line\": 42,\n      \"description\": \"No authentication or authorization mechanism. All API endpoints are publicly accessible with no user identification, permission checks, or session management. Anyone with network access can read/modify any user's data.\",\n      \"cwe\": \"CWE-306: Missing Authentication\"\n    },\n    {\n      \"severity\": \"high\",\n      \"file\": \"backend/routers/habits.py\",\n      \"line\": 66,\n      \"description\": \"Dynamic SQL construction using user-controlled field names. While values are parameterized, field names from `body.model_dump()` are interpolated directly into UPDATE statement: `f\\\"UPDATE habits SET {sets} WHERE id=?\\\"`.\",\n      \"cwe\": \"CWE-89: SQL Injection\"\n    },\n    {\n      \"severity\": \"high\",\n      \"file\": \"backend/database.py\",\n      \"line\": 19,\n      \"description\": \"Single SQLite database file with no multi-user isolation. All connections share one database; no row-level security or user separation. Unsuitable for multi-tenant or shared access scenarios.\",\n      \"cwe\": \"CWE-284: Improper Access Control\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"backend/app.py\",\n      \"line\": 49,\n      \"description\": \"CORS configuration too permissive: `allow_methods=[\\\"*\\\"]` and `allow_headers=[\\\"*\\\"]`. Should explicitly list only required methods (GET, POST, etc) and headers.\",\n      \"cwe\": \"CWE-346: Origin Validation Error\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 47,\n      \"description\": \"Query parameter not sanitized: `req(\\\\`/api/blocks${date ? \\\\`?date=${date}\\\\` : \\\\\\\"\\\\\\\"}\\\\`)`. Date parameter directly interpolated into URL without validation or encoding. Could allow query-parameter injection if date contains special characters.\",\n      \"cwe\": \"CWE-94: Improper Control of Generation of Code\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 1,\n      \"description\": \"No CSRF (Cross-Site Request Forgery) protection. Requests do not include CSRF tokens or any anti-CSRF mechanism. Vulnerable to state-changing requests initiated from other sites.\",\n      \"cwe\": \"CWE-352: Cross-Site Request Forgery (CSRF)\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"backend/app.py\",\n      \"line\": 42,\n      \"description\": \"No rate limiting configured. Endpoints are vulnerable to brute-force attacks, DOS, and resource exhaustion. No throttling on failed authentication attempts or expensive operations.\",\n      \"cwe\": \"CWE-770: Allocation of Resources Without Limits or Throttling\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"backend/routers/vault.py\",\n      \"line\": 50,\n      \"description\": \"Vault spend check uses `summary[\\\"available\\\"]` computed value. If progression calculation has rounding errors or race conditions between check and debit, could allow overspending.\",\n      \"cwe\": \"CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization\"\n    },\n    {\n      \"severity\": \"low\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 7,\n      \"description\": \"Error responses leak backend details. Detail messages from server exceptions are exposed to client. If backend returns stack traces or sensitive context, these become visible to users.\",\n      \"cwe\": \"CWE-209: Information Exposure Through an Error Message\"\n    },\n    {\n      \"severity\": \"low\",\n      \"file\": \"backend/requirements.txt\",\n      \"line\": 1,\n      \"description\": \"Dependencies pinned with caret (^) allowing broad version ranges. E.g., `fastapi==0.136.3` could accept 0.x versions with potential vulnerabilities. Use exact versions or tighter constraints in production.\",\n      \"cwe\": \"CWE-426: Untrusted Search Path\"\n    }\n  ],\n  \"riskScore\": 78,\n  \"riskAssessment\": {\n    \"criticalGaps\": [\n      \"Zero authentication — any actor can read/write all user data\",\n      \"No multi-user isolation in SQLite — single-file DB unsuitable for shared access\",\n      \"Dynamic SQL with user-controlled field names — SQL injection vector\"\n    ],\n    \"impact\": \"Complete confidentiality and integrity compromise. Attacker with network access can view, modify, or delete all habits, tasks, goals, vault data, and financial records.\"\n  },\n  \"recommendations\": [\n    \"URGENT: Implement authentication layer (JWT, OAuth2, or session cookies) with user identity validation. Add per-request authorization checks to verify user owns requested resource.\",\n    \"URGENT: Migrate from SQLite to PostgreSQL/MySQL with proper user isolation, role-based access control (RBAC), and row-level security (RLS). If staying with SQLite, implement in-app access control.\",\n    \"URGENT: Refactor habits.py dynamic SQL construction — use a strict whitelist of allowed field names or switch to an ORM (SQLAlchemy, Tortoise) for safe query building.\",\n    \"Add CSRF protection: frontend should send CSRF tokens in state-changing requests; backend should validate. Use SameSite cookie attribute.\",\n    \"Sanitize date parameters in frontend API wrapper using URLSearchParams or similar; validate date format server-side (ISO-8601 regex).\",\n    \"Configure CORS explicitly: `allow_methods=[\\\"GET\\\", \\\"POST\\\", \\\"PATCH\\\", \\\"DELETE\\\"]`, `allow_headers=[\\\"Content-Type\\\", \\\"Authorization\\\"]`.\",\n    \"Add rate limiting per IP/user using middleware (e.g., slowapi for FastAPI). Limit login attempts, expensive operations (vault spend), and read-heavy endpoints.\",\n    \"Add vault transaction signing/receipts. Use database transactions with SERIALIZABLE isolation to prevent race conditions on financial operations.\",\n    \"Suppress detailed error messages in production. Log full errors server-side; return generic \\\"Something went wrong\\\" to client.\",\n    \"Pin exact dependency versions in production (e.g., `fastapi==0.136.3` without ^). Run `npm audit` and `safety check` in CI/CD.\",\n    \"Add security headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'`.\",\n    \"Implement audit logging for all state-changing operations (create, update, delete, spend). Log user, timestamp, old/new values.\"\n  ]\n}\n```\n\n**Caveman summary:** App has critical auth gap — anyone sees everyone's data. SQLite + no user isolation = shared single-user DB. Dynamic SQL in habits router is injection risk. CORS/CSRF unprotected. Fix auth + DB isolation first; then tighten SQL + add rate limiting.\n",
+  "parsedOutput": {
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "file": "backend/app.py",
+        "line": 42,
+        "description": "No authentication or authorization mechanism. All API endpoints are publicly accessible with no user identification, permission checks, or session management. Anyone with network access can read/modify any user's data.",
+        "cwe": "CWE-306: Missing Authentication"
+      },
+      {
+        "severity": "high",
+        "file": "backend/routers/habits.py",
+        "line": 66,
+        "description": "Dynamic SQL construction using user-controlled field names. While values are parameterized, field names from `body.model_dump()` are interpolated directly into UPDATE statement: `f\"UPDATE habits SET {sets} WHERE id=?\"`.",
+        "cwe": "CWE-89: SQL Injection"
+      },
+      {
+        "severity": "high",
+        "file": "backend/database.py",
+        "line": 19,
+        "description": "Single SQLite database file with no multi-user isolation. All connections share one database; no row-level security or user separation. Unsuitable for multi-tenant or shared access scenarios.",
+        "cwe": "CWE-284: Improper Access Control"
+      },
+      {
+        "severity": "medium",
+        "file": "backend/app.py",
+        "line": 49,
+        "description": "CORS configuration too permissive: `allow_methods=[\"*\"]` and `allow_headers=[\"*\"]`. Should explicitly list only required methods (GET, POST, etc) and headers.",
+        "cwe": "CWE-346: Origin Validation Error"
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 47,
+        "description": "Query parameter not sanitized: `req(\\`/api/blocks${date ? \\`?date=${date}\\` : \\\"\\\"}\\`)`. Date parameter directly interpolated into URL without validation or encoding. Could allow query-parameter injection if date contains special characters.",
+        "cwe": "CWE-94: Improper Control of Generation of Code"
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 1,
+        "description": "No CSRF (Cross-Site Request Forgery) protection. Requests do not include CSRF tokens or any anti-CSRF mechanism. Vulnerable to state-changing requests initiated from other sites.",
+        "cwe": "CWE-352: Cross-Site Request Forgery (CSRF)"
+      },
+      {
+        "severity": "medium",
+        "file": "backend/app.py",
+        "line": 42,
+        "description": "No rate limiting configured. Endpoints are vulnerable to brute-force attacks, DOS, and resource exhaustion. No throttling on failed authentication attempts or expensive operations.",
+        "cwe": "CWE-770: Allocation of Resources Without Limits or Throttling"
+      },
+      {
+        "severity": "medium",
+        "file": "backend/routers/vault.py",
+        "line": 50,
+        "description": "Vault spend check uses `summary[\"available\"]` computed value. If progression calculation has rounding errors or race conditions between check and debit, could allow overspending.",
+        "cwe": "CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization"
+      },
+      {
+        "severity": "low",
+        "file": "frontend/src/api.js",
+        "line": 7,
+        "description": "Error responses leak backend details. Detail messages from server exceptions are exposed to client. If backend returns stack traces or sensitive context, these become visible to users.",
+        "cwe": "CWE-209: Information Exposure Through an Error Message"
+      },
+      {
+        "severity": "low",
+        "file": "backend/requirements.txt",
+        "line": 1,
+        "description": "Dependencies pinned with caret (^) allowing broad version ranges. E.g., `fastapi==0.136.3` could accept 0.x versions with potential vulnerabilities. Use exact versions or tighter constraints in production.",
+        "cwe": "CWE-426: Untrusted Search Path"
+      }
+    ],
+    "riskScore": 78,
+    "riskAssessment": {
+      "criticalGaps": [
+        "Zero authentication — any actor can read/write all user data",
+        "No multi-user isolation in SQLite — single-file DB unsuitable for shared access",
+        "Dynamic SQL with user-controlled field names — SQL injection vector"
+      ],
+      "impact": "Complete confidentiality and integrity compromise. Attacker with network access can view, modify, or delete all habits, tasks, goals, vault data, and financial records."
+    },
+    "recommendations": [
+      "URGENT: Implement authentication layer (JWT, OAuth2, or session cookies) with user identity validation. Add per-request authorization checks to verify user owns requested resource.",
+      "URGENT: Migrate from SQLite to PostgreSQL/MySQL with proper user isolation, role-based access control (RBAC), and row-level security (RLS). If staying with SQLite, implement in-app access control.",
+      "URGENT: Refactor habits.py dynamic SQL construction — use a strict whitelist of allowed field names or switch to an ORM (SQLAlchemy, Tortoise) for safe query building.",
+      "Add CSRF protection: frontend should send CSRF tokens in state-changing requests; backend should validate. Use SameSite cookie attribute.",
+      "Sanitize date parameters in frontend API wrapper using URLSearchParams or similar; validate date format server-side (ISO-8601 regex).",
+      "Configure CORS explicitly: `allow_methods=[\"GET\", \"POST\", \"PATCH\", \"DELETE\"]`, `allow_headers=[\"Content-Type\", \"Authorization\"]`.",
+      "Add rate limiting per IP/user using middleware (e.g., slowapi for FastAPI). Limit login attempts, expensive operations (vault spend), and read-heavy endpoints.",
+      "Add vault transaction signing/receipts. Use database transactions with SERIALIZABLE isolation to prevent race conditions on financial operations.",
+      "Suppress detailed error messages in production. Log full errors server-side; return generic \"Something went wrong\" to client.",
+      "Pin exact dependency versions in production (e.g., `fastapi==0.136.3` without ^). Run `npm audit` and `safety check` in CI/CD.",
+      "Add security headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'self'`.",
+      "Implement audit logging for all state-changing operations (create, update, delete, spend). Log user, timestamp, old/new values."
+    ]
+  },
+  "durationMs": 67503,
+  "model": "haiku",
+  "sandboxMode": "strict",
+  "workerType": "audit",
+  "timestamp": "2026-07-09T18:49:05.216Z",
+  "executionId": "audit_1783622877713_39v9hl"
+}

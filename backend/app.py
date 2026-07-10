@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from database import get_conn, init_db
-from routers import goals, habits, schedule, tasks, export
+from routers import goals, habits, schedule, tasks, export, vault
 
 
 def daily_rollover() -> None:
@@ -50,7 +50,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (habits.router, tasks.router, goals.router, schedule.router, export.router):
+for r in (habits.router, tasks.router, goals.router, schedule.router, export.router, vault.router):
     app.include_router(r)
 
 

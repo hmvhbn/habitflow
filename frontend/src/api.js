@@ -20,6 +20,13 @@ async function req(path, { method = "GET", body } = {}) {
 export const api = {
   // dashboard
   summary: () => req("/api/kpi/summary"),
+  vault: () => req("/api/vault"),
+  vaultFund: (body) => req("/api/vault/fund", { method: "POST", body }),
+  vaultSpend: (body) => req("/api/vault/spend", { method: "POST", body }),
+  vaultBoss: (habit_id) => req("/api/vault/boss", { method: "POST", body: { habit_id } }),
+  vaultComebackComplete: (note) => req("/api/vault/comeback/complete", { method: "POST", body: { note } }),
+  rewardContractCreate: (body) => req("/api/vault/contracts", { method: "POST", body }),
+  rewardContractRedeem: (id) => req(`/api/vault/contracts/${id}/redeem`, { method: "POST" }),
 
   // habits
   habits: () => req("/api/habits"),
@@ -48,7 +55,10 @@ export const api = {
   milestoneToggle: (id) => req(`/api/goals/milestones/${id}/toggle`, { method: "POST" }),
 
   // schedule + calendar
-  blocks: (date) => req(`/api/blocks${date ? `?date=${date}` : ""}`),
+  blocks: (date) => {
+    const query = date ? `?${new URLSearchParams({ date }).toString()}` : "";
+    return req(`/api/blocks${query}`);
+  },
   blockCreate: (body) => req("/api/blocks", { method: "POST", body }),
   blockConfirm: (id, confirmed) =>
     req(`/api/blocks/${id}`, { method: "PATCH", body: { adherence_confirmed: confirmed } }),

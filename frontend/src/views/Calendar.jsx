@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Icon from "../components/Icon.jsx";
 import { SectionHead } from "../components/common.jsx";
 
@@ -14,7 +14,7 @@ function daysInMonth(year, monthIdx) {
   return new Date(year, monthIdx + 1, 0).getDate();
 }
 
-function CreateEventForm({ onEventCreate, defaultDate }) {
+function CreateEventForm({ onEventCreate, defaultDate, quickAddSignal }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
@@ -22,6 +22,13 @@ function CreateEventForm({ onEventCreate, defaultDate }) {
   const [end, setEnd] = useState("10:00");
   const [allDay, setAllDay] = useState(false);
   const [color, setColor] = useState("#C2A868");
+  const titleRef = useRef(null);
+
+  useEffect(() => {
+    if (!quickAddSignal) return;
+    setOpen(true);
+    window.requestAnimationFrame(() => titleRef.current?.focus());
+  }, [quickAddSignal]);
 
   const submit = () => {
     const t = title.trim();
@@ -49,7 +56,7 @@ function CreateEventForm({ onEventCreate, defaultDate }) {
   return (
     <div className="card" style={{ padding: 18, marginBottom: 16 }}>
       <div className="add-row" style={{ marginBottom: open ? 14 : 0 }}>
-        <input className="add-input" placeholder="New event title…" value={title}
+        <input ref={titleRef} className="add-input" placeholder="New event title…" value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !open && submit()} aria-label="New event title" />
         <button className="tb-icon-btn" style={{ border: "1px solid var(--line)", padding: "0 12px" }}
@@ -90,7 +97,7 @@ function CreateEventForm({ onEventCreate, defaultDate }) {
   );
 }
 
-export default function Calendar({ events, onEventCreate, onEventDelete }) {
+export default function Calendar({ events, onEventCreate, onEventDelete, quickAddSignal = 0 }) {
   const [vtab, setVtab] = useState("Month");
   const todayDt = new Date();
   const [year, setYear] = useState(todayDt.getFullYear());
@@ -142,7 +149,7 @@ export default function Calendar({ events, onEventCreate, onEventDelete }) {
       <SectionHead eyebrow="PLAN AHEAD" title="Calendar"
         sub="Your month at a glance. Events surface as coloured markers; today is outlined." />
 
-      <CreateEventForm onEventCreate={onEventCreate} defaultDate={defaultDate} />
+      <CreateEventForm onEventCreate={onEventCreate} defaultDate={defaultDate} quickAddSignal={quickAddSignal} />
 
       <div style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap" }}>
         {["Day", "Week", "Month"].map((t) => (

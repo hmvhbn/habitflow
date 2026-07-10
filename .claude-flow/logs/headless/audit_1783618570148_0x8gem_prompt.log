@@ -1,0 +1,297 @@
+[2026-07-09T17:36:10.152Z] PROMPT
+============================================================
+Analyze this codebase for security vulnerabilities:
+- Check for hardcoded secrets (API keys, passwords)
+- Identify SQL injection risks
+- Find XSS vulnerabilities
+- Check for insecure dependencies
+- Identify authentication/authorization issues
+
+Provide a JSON report with:
+{
+  "vulnerabilities": [{ "severity": "high|medium|low", "file": "...", "line": N, "description": "..." }],
+  "riskScore": 0-100,
+  "recommendations": ["..."]
+}
+
+## Codebase Context
+
+--- frontend/src/api.js ---
+// Thin fetch wrapper. Base is relative ("/api/...") so the Vite dev proxy
+// forwards to the FastAPI server; in production serve both behind one origin.
+async function req(path, { method = "GET", body } = {}) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch { /* ignore */ }
+    throw new Error(`${res.status} ${detail}`);
+  }
+  if (res.status === 204) return null;
+  const ct = res.headers.get("content-type") || "";
+  return ct.includes("application/json") ? res.json() : res.text();
+}
+
+export const api = {
+  // dashboard
+  summary: () => req("/api/kpi/summary"),
+  vault: () => req("/api/vault"),
+  vaultFund: (body) => req("/api/vault/fund", { method: "POST", body }),
+  vaultSpend: (body) => req("/api/vault/spend", { method: "POST", body }),
+  vaultBoss: (habit_id) => req("/api/vault/boss", { method: "POST", body: { habit_id } }),
+  vaultComebackComplete: (note) => req("/api/vault/comeback/complete", { method: "POST", body: { note } }),
+  rewardContractCreate: (body) => req("/api/vault/contracts", { method: "POST", body }),
+  rewardContractRedeem: (id) => req(`/api/vault/contracts/${id}/redeem`, { method: "POST" }),
+
+  // habits
+  habits: () => req("/api/habits"),
+  habitCheckin: (id, body) => req(`/api/habits/${id}/checkin`, { method: "POST", body }),
+  habitCreate: (body) => req("/api/habits", { method: "POST", body }),
+  habitDelete: (id) => req(`/api/habits/${id}`, { method: "DELETE" }),
+  habitLogs: (id) => req(`/api/habits/${id}/logs`),
+
+  // tasks
+  tasks: () => req("/api/tasks"),
+  taskToggle: (id) => req(`/api/tasks/${id}/toggle`, { method: "POST" }),
+  taskCreate: (body) => req("/api/tasks", { method: "POST", body }),
+  taskDelete: (id) => req(`/api/tasks/${id}`, { method: "DELETE" }),
+  subtaskToggle: (id, done) => req(`/api/subtasks/${id}`, { method: "PATCH", body: { done } }),
+
+  // scratch
+  scratch: () => req("/api/scratch"),
+  scratchToggle: (id, done) => req(`/api/scratch/${id}`, { method: "PATCH", body: { done } }),
+  scratchCreate: (text) => req("/api/scratch", { method: "POST", body: { text } }),
+  scratchDelete: (id) => req(`/api/scratch/${id}`, { method: "DELETE" }),
+
+  // goals
+  goals: () => req("/api/goals"),
+  goalCreate: (body) => req("/api/goals", { method: "POST", body }),
+  goalDelete: (id) => req(`/api/goals/${id}`, { method: "DELETE" }),
+  milestoneToggle: (id) => req(`/api/goals/milestones/${id}/toggle`, { method: "POST" }),
+
+  // schedule + calendar
+  blocks: (date) => req(`/api/blocks${date ? `?date=${date}` : ""}`),
+  blockCreate: (body) => req("/api/blocks", { method: "POST", body }),
+  blockConfirm: (id, confirmed) =>
+    req(`/api/blocks/${id}`, { method: "PATCH", body: { adherence_confirmed: confirmed } }),
+  blockDelete: (id) => req(`/api/blocks/${id}`, { method: "DELETE" }),
+  events: () => req("/api/events"),
+  eventCreate: (body) => req("/api/events", { method: "POST", body }),
+  eventDelete: (id) => req(`/api/events/${id}`, { method: "DELETE" }),
+};
+
+
+--- frontend/src/rewardSystem.js ---
+export const FALLBACK_RANK = {
+  level: 1,
+  name: "Novice",
+  min: 0,
+  max: 500,
+  unlock: "Base essentials only",
+};
+
+export function money(value) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+}
+
+export function formatRewardState(vault = {}) {
+  vault = vault || {};
+  const rank = vault.rank || FALLBACK_RANK;
+  const upcoming = vault.next_rank || null;
+  const totalXp = Number(vault.total_xp || 0);
+  const remaining = upcoming ? Math.max(0, upcoming.min - totalXp) : 0;
+  const missions = vault.missions || [];
+  const contracts = vault.reward_contracts || [];
+  const achievements = vault.achievements || [];
+  return {
+    rank,
+    upcoming,
+    totalXp,
+    remaining,
+    rankProgress: Number(vault.rank_progress || 0),
+    totalFund: Number(vault.total_fund || 0),
+    available: Number(vault.available || 0),
+    spentThisWeek: Number(vault.spent_this_week || 0),
+    decayDays: Number(vault.decay_days || 0),
+    missions,
+    bossHabit: vault.boss_habit || null,
+    comeback: vault.comeback || { active: false, completed_today: false },
+    contracts,
+    receipts: vault.receipts || [],
+    achievements,
+    nextActions: vault.next_actions || [],
+    explanation: vault.explanation || null,
+    completedMissions: missions.filter((mission) => mission.status === "complete").length,
+    unlockedAchievements: achievements.filter((achievement) => achievement.unlocked).length,
+  };
+}
+
+export function detectLevelUp(previousVault, currentVault) {
+  const previousLevel = previousVault?.rank?.level;
+  const currentLevel = currentVault?.rank?.level;
+  if (!previousLevel || !currentLevel || currentLevel <= previousLevel) return null;
+  return {
+    oldRank: previousVault.rank,
+    newRank: currentVault.rank,
+    nextRank: currentVault.next_rank || null,
+  };
+}
+
+export function contractStatusLabel(status) {
+  if (status === "available") return "AVAILABLE";
+  if (status === "redeemed") return "REDEEMED";
+  return "LOCKED";
+}
+
+export function missionPercent(mission) {
+  if (!mission?.target) return 0;
+  return Math.min(100, Math.round((Number(mission.progress || 0) / Number(mission.target)) * 100));
+}
+
+export function achievementSummary(achievements = []) {
+  const unlocked = achievements.filter((achievement) => achievement.unlocked).length;
+  return `${unlocked}/${achievements.length || 0}`;
+}
+
+
+--- frontend/src/rewardSystem.test.js ---
+import { describe, expect, it } from "vitest";
+import {
+  achievementSummary,
+  contractStatusLabel,
+  detectLevelUp,
+  formatRewardState,
+  missionPercent,
+} from "./rewardSystem.js";
+
+describe("rewardSystem helpers", () => {
+  it("formats backend vault state without recalculating progression", () => {
+    const state = formatRewardState({
+      total_xp: 620,
+      rank_progress: 12,
+      rank: { level: 2, name: "Achiever", min: 501, unlock: "10% fund access" },
+      next_rank: { level: 3, name: "Master", min: 1501 },
+      missions: [{ id: "daily", status: "complete" }],
+      achievements: [{ key: "first_rank_up", unlocked: true }],
+      available: 30,
+    });
+
+    expect(state.rank.name).toBe("Achiever");
+    expect(state.totalXp).toBe(620);
+    expect(state.remaining).toBe(881);
+    expect(state.completedMissions).toBe(1);
+    expect(state.unlockedAchievements).toBe(1);
+    expect(state.available).toBe(30);
+  });
+
+  it("detects a level-up only when rank increases", () => {
+    const levelUp = detectLevelUp(
+      { rank: { level: 1, name: "Novice" } },
+      { rank: { level: 2, name: "Achiever" }, next_rank: { level: 3, name: "Master" } },
+    );
+
+    expect(levelUp.oldRank.name).toBe("Novice");
+    expect(levelUp.newRank.name).toBe("Achiever");
+    expect(detectLevelUp({ rank: { level: 2 } }, { rank: { level: 2 } })).toBeNull();
+  });
+
+  it("maps contract and mission display state", () => {
+    expect(contractStatusLabel("available")).toBe("AVAILABLE");
+    expect(contractStatusLabel("redeemed")).toBe("REDEEMED");
+    expect(contractStatusLabel("locked")).toBe("LOCKED");
+    expect(missionPercent({ progress: 1, target: 2 })).toBe(50);
+  });
+
+  it("summarizes achievements without crashing on empty state", () => {
+    expect(achievementSummary([{ unlocked: true }, { unlocked: false }])).toBe("1/2");
+    expect(achievementSummary()).toBe("0/0");
+  });
+});
+
+
+--- frontend/src/test/setup.js ---
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+
+afterEach(() => {
+  cleanup();
+});
+
+
+--- frontend/vite.config.js ---
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// Dev server proxies /api -> FastAPI on :8200, so the browser sees same-origin.
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: "jsdom",
+    setupFiles: "./src/test/setup.js",
+  },
+  server: {
+    port: 5200,
+    open: true,
+    proxy: {
+      "/api": { target: "http://localhost:8200", changeOrigin: true },
+    },
+  },
+});
+
+
+--- frontend/package.json ---
+{
+  "name": "habitflow-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.12.7"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^27.4.0",
+    "vitest": "^4.0.15",
+    "vite": "^5.4.11"
+  }
+}
+
+
+--- package.json ---
+{
+  "name": "habitflow",
+  "private": true,
+  "scripts": {
+    "dev:all": "concurrently -k -n be,fe -c yellow,cyan \"npm run dev:be\" \"npm run dev:fe:wait\"",
+    "dev:be": "cd backend && uvicorn app:app --reload --port 8200",
+    "dev:fe": "npm --prefix frontend run dev",
+    "dev:fe:wait": "./scripts/wait-for-backend.sh && npm --prefix frontend run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
+
+
+## Instructions
+
+Analyze the above codebase context and provide your response following the format specified in the task.

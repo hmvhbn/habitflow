@@ -1,0 +1,468 @@
+[2026-07-09T20:42:14.220Z] PROMPT
+============================================================
+Analyze this codebase for security vulnerabilities:
+- Check for hardcoded secrets (API keys, passwords)
+- Identify SQL injection risks
+- Find XSS vulnerabilities
+- Check for insecure dependencies
+- Identify authentication/authorization issues
+
+Provide a JSON report with:
+{
+  "vulnerabilities": [{ "severity": "high|medium|low", "file": "...", "line": N, "description": "..." }],
+  "riskScore": 0-100,
+  "recommendations": ["..."]
+}
+
+## Codebase Context
+
+--- frontend/src/api.js ---
+// Thin fetch wrapper. Base is relative ("/api/...") so the Vite dev proxy
+// forwards to the FastAPI server; in production serve both behind one origin.
+async function req(path, { method = "GET", body } = {}) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch { /* ignore */ }
+    throw new Error(`${res.status} ${detail}`);
+  }
+  if (res.status === 204) return null;
+  const ct = res.headers.get("content-type") || "";
+  return ct.includes("application/json") ? res.json() : res.text();
+}
+
+export const api = {
+  // dashboard
+  summary: () => req("/api/kpi/summary"),
+  vault: () => req("/api/vault"),
+  vaultFund: (body) => req("/api/vault/fund", { method: "POST", body }),
+  vaultSpend: (body) => req("/api/vault/spend", { method: "POST", body }),
+  vaultBoss: (habit_id) => req("/api/vault/boss", { method: "POST", body: { habit_id } }),
+  vaultComebackComplete: (note) => req("/api/vault/comeback/complete", { method: "POST", body: { note } }),
+  rewardContractCreate: (body) => req("/api/vault/contracts", { method: "POST", body }),
+  rewardContractRedeem: (id) => req(`/api/vault/contracts/${id}/redeem`, { method: "POST" }),
+
+  // habits
+  habits: () => req("/api/habits"),
+  habitCheckin: (id, body) => req(`/api/habits/${id}/checkin`, { method: "POST", body }),
+  habitCreate: (body) => req("/api/habits", { method: "POST", body }),
+  habitDelete: (id) => req(`/api/habits/${id}`, { method: "DELETE" }),
+  habitLogs: (id) => req(`/api/habits/${id}/logs`),
+
+  // tasks
+  tasks: () => req("/api/tasks"),
+  taskToggle: (id) => req(`/api/tasks/${id}/toggle`, { method: "POST" }),
+  taskCreate: (body) => req("/api/tasks", { method: "POST", body }),
+  taskDelete: (id) => req(`/api/tasks/${id}`, { method: "DELETE" }),
+  subtaskToggle: (id, done) => req(`/api/subtasks/${id}`, { method: "PATCH", body: { done } }),
+
+  // scratch
+  scratch: () => req("/api/scratch"),
+  scratchToggle: (id, done) => req(`/api/scratch/${id}`, { method: "PATCH", body: { done } }),
+  scratchCreate: (text) => req("/api/scratch", { method: "POST", body: { text } }),
+  scratchDelete: (id) => req(`/api/scratch/${id}`, { method: "DELETE" }),
+
+  // goals
+  goals: () => req("/api/goals"),
+  goalCreate: (body) => req("/api/goals", { method: "POST", body }),
+  goalDelete: (id) => req(`/api/goals/${id}`, { method: "DELETE" }),
+  milestoneToggle: (id) => req(`/api/goals/milestones/${id}/toggle`, { method: "POST" }),
+
+  // schedule + calendar
+  blocks: (date) => {
+    const query = date ? `?${new URLSearchParams({ date }).toString()}` : "";
+    return req(`/api/blocks${query}`);
+  },
+  blockCreate: (body) => req("/api/blocks", { method: "POST", body }),
+  blockConfirm: (id, confirmed) =>
+    req(`/api/blocks/${id}`, { method: "PATCH", body: { adherence_confirmed: confirmed } }),
+  blockDelete: (id) => req(`/api/blocks/${id}`, { method: "DELETE" }),
+  events: () => req("/api/events"),
+  eventCreate: (body) => req("/api/events", { method: "POST", body }),
+  eventDelete: (id) => req(`/api/events/${id}`, { method: "DELETE" }),
+};
+
+
+--- frontend/src/api.test.js ---
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "./api.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("api wrapper", () => {
+  it("encodes block date query parameters", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 204,
+      headers: new Headers(),
+    });
+
+    await api.blocks("2026-07-10&extra=true");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/blocks?date=2026-07-10%26extra%3Dtrue",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+});
+
+
+--- frontend/src/rewardSystem.js (truncated) ---
+export const FALLBACK_RANK = {
+  level: 1,
+  name: "Novice",
+  min: 0,
+  max: 500,
+  unlock: "Base essentials only",
+};
+
+export function money(value) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+}
+
+function indexById(items, builder) {
+  return items.reduce((byId, item) => {
+    if (item?.id) byId[item.id] = builder(item);
+    return byId;
+  }, {});
+}
+
+function formatNextUnlock(state) {
+  if (!state.upcoming) return "You are at maximum clearance.";
+  if (state.remaining <= 0) return `Level ${state.upcoming.level} is ready when the vault refreshes.`;
+  return `${state.remaining.toLocaleString()} XP to Level ${state.upcoming.level}: ${state.upcoming.name}.`;
+}
+
+function buildPrimaryAction(state) {
+  const comeback = state.comeback || {};
+  if (comeback.active && !comeback.completed_today) {
+    return {
+      kind: "comeback",
+      label: comeback.title || "Log a recovery action",
+      detail: comeback.message || "Recovery actions restart momentum without penalty language.",
+      consequence: "Logging recovery protects your XP path and moves the vault back toward earned clearance.",
+    };
+  }
+
+  const prioritized = [...state.nextActions].sort((left, right) => {
+    const order = { comeback: 0, habit: 1, boss: 2, reward: 3, plan: 4 };
+    return (order[left.kind] ?? 5) - (order[right.kind] ?? 5);
+  });
+  const action = prioritized[0];
+  if (action) {
+    const kind = action.kind || "action";
+    const earns = action.detail ? `earns ${action.detail}` : "earns XP";
+    let consequence = `${action.label} ${earns} toward the next unlock.`;
+    if (kind === "reward") {
+      consequence = "Redeeming records an earned-reward receipt without changing the habit chain.";
+    }
+    if (kind === "plan") {
+      consequence = "Planning creates a clear XP source for the next unlock before any spending decision.";
+    }
+    return {
+      kind,
+      label: action.label,
+      detail: action.detail || "Next useful vault action",
+      consequence,
+    };
+  }
+
+  if (state.habitContext?.allClear) {
+    return {
+      kind: "plan",
+      label: "Plan tomorrow's XP",
+      detail: "All scheduled habits are clear today.",
+      consequence: "Planning tomorrow keeps the earn -> unlock -> spend loop ready without adding pressure today.",
+    };
+  }
+
+  return {
+    kind: "plan",
+    label: "Plan the first habit",
+    detail: "Add one daily habit or one planned reward.",
+    consequence: "Planning starts the earn -> unlock -> spend loop before any spending decision.",
+  };
+}
+
+function buildSpendableExplanation(state) {
+  const summary = `${money(state.available)} unlocked`;
+  if (state.available > 0) {
+    return {
+      summary,
+      detail: `${money(state.available)} is spendable because Level ${state.rank.level}: ${state.rank.name} currently unlocks ${state.rank.unlock || "reward clearance"}.`,
+    };
+  }
+  if (state.totalFund <= 0) {
+    return {
+      summary,
+      detail: "Add funds first, then complete habits to earn clearance before spending.",
+    };
+  }
+  if (state.upcoming) {
+    return {
+      summary,
+      detail: `${formatNextUnlock(state)} Complete the next useful action to unlock more of the reward fund.`,
+    };
+  }
+  return {
+    summary,
+    detail: "The vault has no spendable clearance right now. Complete a habit, mission, or boss habit to reopen the reward path.",
+  };
+}
+
+function buildContractExplanation(contract, state) {
+  if (contract.status === "redeemed") {
+    return {
+      summary: "Reward receipt created",
+      detail: `${contract.name} has already been redeemed from earned clearance.`,
+    };
+  }
+  if (contract.status === "available") {
+    return {
+      summary: "Ready to redeem",
+      detail: `${contract.name} is ready to redeem because your current clearance covers Level ${contract.required_rank_level} and ${money(contract.cost)}.`,
+    };
+  }
+
+  if (Number(contract.required_rank_level || 1) > Number(state.rank.level || 1)) {
+    return {
+      summary: "Rank locked",
+      detail: `Reach Level ${contract.required_rank_level} before redeeming ${contract.name}. Current clearance is Level ${state.rank.level}.`,
+    };
+  }
+
+  const shortfall = Math.max(0, Number(contract.cost || 0) - state.available);
+  if (shortfall > 0) {
+    return {
+      summary: "Spendable locked",
+      detail: `Earn ${money(shortfall)} more spendable clearance before redeeming ${contract.name}.`,
+    };
+  }
+
+  return {
+    summary: "Locked",
+    detail: `${contract.name} is planned, but the vault has not marked it ready yet.`,
+  };
+}
+
+function buildReceiptSummary(receipt) {
+  const evidence = receipt.evidence?.[0]?.label || "current clearance";
+  const rankName = receipt.rank_name || "current rank";
+  return {
+    summary: `${money(receipt.cost)} at ${rankName}`,
+    detail: `${receipt.reward_name || "Reward"} used ${money(receipt.cost)} at ${rankName}, backed by ${evidence}.`,
+  };
+}
+
+function buildComprehension(state) {
+
+--- frontend/src/rewardSystem.test.js (truncated) ---
+import { describe, expect, it } from "vitest";
+import {
+  achievementSummary,
+  contractStatusLabel,
+  detectLevelUp,
+  formatRewardState,
+  missionPercent,
+} from "./rewardSystem.js";
+
+describe("rewardSystem helpers", () => {
+  it("formats backend vault state without recalculating progression", () => {
+    const state = formatRewardState({
+      total_xp: 620,
+      rank_progress: 12,
+      rank: { level: 2, name: "Achiever", min: 501, unlock: "10% fund access" },
+      next_rank: { level: 3, name: "Master", min: 1501 },
+      missions: [{ id: "daily", status: "complete" }],
+      achievements: [{ key: "first_rank_up", unlocked: true }],
+      available: 30,
+    });
+
+    expect(state.rank.name).toBe("Achiever");
+    expect(state.totalXp).toBe(620);
+    expect(state.remaining).toBe(881);
+    expect(state.completedMissions).toBe(1);
+    expect(state.unlockedAchievements).toBe(1);
+    expect(state.available).toBe(30);
+  });
+
+  it("detects a level-up only when rank increases", () => {
+    const levelUp = detectLevelUp(
+      { rank: { level: 1, name: "Novice" } },
+      { rank: { level: 2, name: "Achiever" }, next_rank: { level: 3, name: "Master" } },
+    );
+
+    expect(levelUp.oldRank.name).toBe("Novice");
+    expect(levelUp.newRank.name).toBe("Achiever");
+    expect(detectLevelUp({ rank: { level: 2 } }, { rank: { level: 2 } })).toBeNull();
+  });
+
+  it("maps contract and mission display state", () => {
+    expect(contractStatusLabel("available")).toBe("AVAILABLE");
+    expect(contractStatusLabel("redeemed")).toBe("REDEEMED");
+    expect(contractStatusLabel("locked")).toBe("LOCKED");
+    expect(missionPercent({ progress: 1, target: 2 })).toBe(50);
+  });
+
+  it("summarizes achievements without crashing on empty state", () => {
+    expect(achievementSummary([{ unlocked: true }, { unlocked: false }])).toBe("1/2");
+    expect(achievementSummary()).toBe("0/0");
+  });
+
+  it("prioritizes the primary action from recovery, habits, rewards, then planning", () => {
+    const recovery = formatRewardState({
+      comeback: { active: true, title: "Comeback path ready" },
+      next_actions: [
+        { kind: "reward", label: "Cafe reward", detail: "$20 available" },
+        { kind: "habit", label: "Write", detail: "+20 XP base" },
+      ],
+    });
+    const habit = formatRewardState({
+      next_actions: [{ kind: "habit", label: "Write", detail: "+20 XP base" }],
+    });
+    const planning = formatRewardState({});
+
+    expect(recovery.comprehension.primaryAction.label).toBe("Comeback path ready");
+    expect(recovery.comprehension.primaryAction.consequence).toContain("protects your XP");
+    expect(habit.comprehension.primaryAction.label).toBe("Write");
+    expect(habit.comprehension.primaryAction.consequence).toContain("earns +20 XP base");
+    expect(planning.comprehension.primaryAction.label).toBe("Plan the first habit");
+    expect(planning.comprehension.primaryAction.consequence).toContain("starts the earn -> unlock -> spend loop");
+  });
+
+  it("keeps backend planning actions from reading like XP earn events", () => {
+    const state = formatRewardState({
+      next_actions: [{ kind: "plan", label: "Plan tomorrow's reward loop", detail: "Add or schedule a meaningful habit" }],
+    });
+
+    expect(state.comprehension.primaryAction.label).toBe("Plan tomorrow's reward loop");
+    expect(state.comprehension.primaryAction.consequence).toBe("Planning creates a clear XP source for the next unlock before any spending decision.");
+  });
+
+  it("explains why spendable reward money is or is not available", () => {
+    const available = formatRewardState({
+      total_fund: 500,
+      available: 50,
+      rank: { level: 2, name: "Achiever", unlock: "10% fund access" },
+    });
+    const locked = formatRewardState({
+      total_fund: 500,
+      available: 0,
+      total_xp: 480,
+      rank: { level: 1, name: "Novice", unlock: "Base essentials only" },
+      next_rank: { level: 2, name: "Achiever", min: 501, unlock: "10% fund access" },
+    });
+
+    expect(available.comprehension.spendable.summary).toBe("$50 unlocked");
+    expect(available.comprehension.spendable.detail).toContain("Level 2: Achiever");
+    expect(locked.comprehension.spendable.summary).toBe("$0 unlocked");
+    expect(locked.comprehension.spendable.detail).toContain("21 XP to Level 2");
+  });
+
+  it("explains contract availability and lock reasons by rank and spendable clearance", () => {
+    const state = formatRewardState({
+      available: 15,
+      rank: { level: 2, name: "Achiever", unlock: "10% fund access" },
+      reward_contracts: [
+        { id: "rank-lock", name: "Trip", cost: 10, required_rank_level: 3, status: "locked" },
+        { id: "fund-lock", name: "Dinner", cost: 30, required_rank_level: 2, status: "locked" },
+        { id: "ready", name: "Book", cost: 12, required_rank_level: 2, status: "available" },
+      ],
+    });
+
+    expect(state.comprehension.contractsById["rank-lock"].detail).toContain("Reach Level 3");
+    expect(state.comprehension.contra
+
+--- frontend/src/test/setup.js ---
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+
+--- frontend/vite.config.js ---
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// Dev server proxies /api -> FastAPI on :8200, so the browser sees same-origin.
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: "jsdom",
+    setupFiles: "./src/test/setup.js",
+  },
+  server: {
+    port: 5200,
+    open: true,
+    proxy: {
+      "/api": { target: "http://localhost:8200", changeOrigin: true },
+    },
+  },
+});
+
+
+--- frontend/package.json ---
+{
+  "name": "habitflow-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.12.7"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^27.4.0",
+    "vitest": "^4.0.15",
+    "vite": "^5.4.11"
+  }
+}
+
+
+--- package.json ---
+{
+  "name": "habitflow",
+  "private": true,
+  "scripts": {
+    "dev:all": "concurrently -k -n be,fe -c yellow,cyan \"npm run dev:be\" \"npm run dev:fe:wait\"",
+    "dev:be": "cd backend && uvicorn app:app --reload --port 8200",
+    "dev:fe": "npm --prefix frontend run dev",
+    "dev:fe:wait": "./scripts/wait-for-backend.sh && npm --prefix frontend run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
+
+
+## Instructions
+
+Analyze the above codebase context and provide your response following the format specified in the task.

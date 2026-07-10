@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-07-09T20:29:06.510Z",
+  "projectRoot": "/home/exlq/Desktop/main_python/habitflow",
+  "structure": {
+    "hasPackageJson": true,
+    "hasTsConfig": false,
+    "hasClaudeConfig": true,
+    "hasClaudeFlow": true
+  },
+  "scannedAt": 1783628946510
+}

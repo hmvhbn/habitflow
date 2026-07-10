@@ -12,12 +12,14 @@ from pydantic import BaseModel, Field
 # ----------------------------------------------------------------------------- Habits
 Frequency = Literal["daily", "days_of_week", "times_per_week", "monthly"]
 HabitType = Literal["binary", "quant"]
+Difficulty = Literal["easy", "medium", "hard"]
 
 
 class HabitCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     icon: str = ""
     color: str = "#C2A868"
+    difficulty: Difficulty = "easy"
     type: HabitType = "binary"
     target_value: float = 1
     unit: str = ""
@@ -31,6 +33,7 @@ class HabitUpdate(BaseModel):
     name: Optional[str] = None
     icon: Optional[str] = None
     color: Optional[str] = None
+    difficulty: Optional[Difficulty] = None
     target_value: Optional[float] = None
     unit: Optional[str] = None
     frequency_type: Optional[Frequency] = None
@@ -45,6 +48,31 @@ class CheckinBody(BaseModel):
     value: Optional[float] = None                   # for quant; omitted => toggle binary
     status: Literal["completed", "skipped"] = "completed"
     note: str = ""
+
+
+# ----------------------------------------------------------------------------- Vault
+class VaultFundBody(BaseModel):
+    amount: float = Field(gt=0)
+    label: str = "Fund injection"
+
+
+class VaultSpendBody(BaseModel):
+    amount: float = Field(gt=0)
+    label: str = "Reward spend"
+
+
+class VaultRewardContractBody(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    cost: float = Field(gt=0)
+    required_rank_level: int = Field(default=1, ge=1, le=4)
+
+
+class VaultBossHabitBody(BaseModel):
+    habit_id: str = Field(min_length=1)
+
+
+class VaultComebackBody(BaseModel):
+    note: str = "Recovery action completed"
 
 
 # ----------------------------------------------------------------------------- Tasks

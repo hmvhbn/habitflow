@@ -47,10 +47,10 @@ def create_habit(body: HabitCreate, db: sqlite3.Connection = Depends(get_db)):
     start = body.start_date or kpi.iso(date.today())
     nxt = db.execute("SELECT COALESCE(MAX(sort_order),0)+1 s FROM habits").fetchone()["s"]
     db.execute(
-        """INSERT INTO habits(id,name,icon,color,type,target_value,unit,frequency_type,
+        """INSERT INTO habits(id,name,icon,color,difficulty,type,target_value,unit,frequency_type,
                frequency_days,target_count,start_date,sort_order,created_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (hid, body.name, body.icon, body.color, body.type, body.target_value, body.unit,
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (hid, body.name, body.icon, body.color, body.difficulty, body.type, body.target_value, body.unit,
          body.frequency_type, body.frequency_days, body.target_count, start, nxt, _now()),
     )
     return _serialize(db, db.execute("SELECT * FROM habits WHERE id=?", (hid,)).fetchone())

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 import { Sidebar, TopBar } from "./components/Nav.jsx";
+import CommandPalette from "./components/CommandPalette.jsx";
+import { useToast } from "./components/Toast.jsx";
 import Dashboard from "./views/Dashboard.jsx";
 import Habits from "./views/Habits.jsx";
 import Tasks from "./views/Tasks.jsx";
@@ -10,9 +12,26 @@ import Calendar from "./views/Calendar.jsx";
 import Focus from "./views/Focus.jsx";
 
 export default function App() {
+  const toast = useToast();
   const [view, setView] = useState("dashboard");
   const [focus, setFocus] = useState(false);
   const [err, setErr] = useState(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [calendarQuickAddSignal, setCalendarQuickAddSignal] = useState(0);
+
+  const navigate = useCallback((next) => { setFocus(false); setView(next); }, []);
+
+  // Global ⌘K / Ctrl+K toggles the command palette from anywhere.
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const [summary, setSummary] = useState(null);
   const [habits, setHabits] = useState([]);
@@ -43,7 +62,12 @@ export default function App() {
   }, []);
 
   const wrap = (fn) => async (...args) => {
-    try { await fn(...args); } catch (ex) { setErr(ex.message); }
+    try {
+      await fn(...args);
+    } catch (ex) {
+      setErr(ex.message);
+      toast(ex.message, { tone: "error" });
+    }
   };
 
   const onCheckin = wrap(async (id, body) => {
@@ -146,11 +170,17 @@ export default function App() {
 
   const overdue = summary?.overdue ?? 0;
 
+  const openCalendarQuickAdd = () => {
+    setFocus(false);
+    setView("calendar");
+    setCalendarQuickAddSignal((signal) => signal + 1);
+  };
+
   let body;
   if (focus) {
     body = <Focus habits={habits} tasks={tasks} onCheckin={onCheckin} onToggle={onTaskToggle} />;
   } else if (view === "dashboard") {
-    body = <Dashboard data={summary} />;
+    body = <Dashboard data={summary} habits={habits} onCheckin={onCheckin} onHabitCreate={onHabitCreate} />;
   } else if (view === "habits") {
     body = <Habits habits={habits} onCheckin={onCheckin} onHabitCreate={onHabitCreate} onHabitDelete={onHabitDelete} />;
   } else if (view === "tasks") {
@@ -162,14 +192,14 @@ export default function App() {
   } else if (view === "schedule") {
     body = <Schedule blocks={blocks} onConfirm={onBlockConfirm} onBlockCreate={onBlockCreate} onBlockDelete={onBlockDelete} />;
   } else if (view === "calendar") {
-    body = <Calendar events={events} onEventCreate={onEventCreate} onEventDelete={onEventDelete} />;
+    body = <Calendar events={events} onEventCreate={onEventCreate} onEventDelete={onEventDelete} quickAddSignal={calendarQuickAddSignal} />;
   }
 
   return (
     <div id="app">
-      <Sidebar view={view} setView={(v) => { setFocus(false); setView(v); }} overdue={overdue} />
+      <Sidebar view={view} setView={navigate} overdue={overdue} onQuickAdd={openCalendarQuickAdd} />
       <div id="main-col">
-        <TopBar focus={focus} setFocus={setFocus} />
+        <TopBar focus={focus} setFocus={setFocus} data={summary} habits={habits} onSearch={() => setPaletteOpen(true)} />
         <main id="content">
           {err && (
             <div className="card" style={{ padding: "12px 16px", marginBottom: 16, borderColor: "var(--clay)", color: "var(--clay)", fontSize: 13 }}>
@@ -179,6 +209,19 @@ export default function App() {
           {body}
         </main>
       </div>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        setView={navigate}
+        setFocus={setFocus}
+        focus={focus}
+        habits={habits}
+        tasks={tasks}
+        goals={goals}
+        onCheckin={onCheckin}
+        onTaskToggle={onTaskToggle}
+        onQuickAdd={openCalendarQuickAdd}
+      />
     </div>
   );
 }

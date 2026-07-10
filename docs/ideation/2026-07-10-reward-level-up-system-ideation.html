@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ideation: Reward and Level-Up System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d12;
+      --paper: #121821;
+      --paper2: #18212b;
+      --ink: #f4f7f0;
+      --ink2: #9aa8b7;
+      --line: #273342;
+      --pine: #42d7b4;
+      --blue: #7dd3fc;
+      --amber: #f6c453;
+      --clay: #f07878;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Hanken Grotesk", system-ui, sans-serif;
+      line-height: 1.55;
+      background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .page { max-width: 980px; margin: 0 auto; padding: 48px 24px 72px; }
+    header.hero { border: 1px solid var(--line); background: rgba(18,24,33,.9); border-radius: 10px; padding: 28px; box-shadow: 0 18px 40px -28px rgba(0,0,0,.85); }
+    h1, h2, h3 { font-family: "Fraunces", Georgia, serif; line-height: 1.08; margin: 0; }
+    h1 { font-size: clamp(34px, 6vw, 56px); }
+    h2 { margin-top: 34px; font-size: 28px; }
+    h3 { font-size: 21px; }
+    p { max-width: 76ch; }
+    a { color: var(--blue); }
+    code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill { border: 1px solid var(--line); background: #0d131a; color: var(--ink2); border-radius: 999px; padding: 5px 10px; font-size: 12px; }
+    .summary { color: var(--ink2); font-size: 17px; margin-top: 16px; }
+    .section { margin-top: 28px; }
+    .card {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 10px;
+      padding: 22px;
+      margin-top: 16px;
+      box-shadow: 0 18px 40px -30px rgba(0,0,0,.9);
+    }
+    .idea { border-left: 4px solid var(--pine); }
+    .idea:nth-of-type(2n) { border-left-color: var(--amber); }
+    .idea:nth-of-type(3n) { border-left-color: var(--blue); }
+    .idea-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .rank { width: 34px; height: 34px; border-radius: 9px; background: var(--pine); color: #07100f; display: grid; place-items: center; font-weight: 800; flex: 0 0 auto; }
+    .idea-title { display: flex; align-items: center; gap: 12px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .stat { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; color: var(--ink2); background: #0d131a; }
+    .basis { background: #0d131a; border: 1px solid var(--line); border-radius: 8px; padding: 12px; color: var(--ink2); }
+    .basis strong { color: var(--amber); }
+    .jump-list { display: grid; gap: 8px; padding-left: 20px; }
+    .axes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .axis { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--paper2); color: var(--ink2); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--amber); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+    .diagram { margin: 18px 0; border: 1px solid var(--line); border-radius: 10px; background: #0d131a; padding: 14px; overflow: auto; }
+    .diagram svg { max-width: 100%; height: auto; display: block; }
+    .sources li { margin-bottom: 8px; }
+    footer { margin-top: 48px; color: var(--ink2); font-size: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="mono pill">ce-ideate</div>
+      <h1>Ideation: Reward and Level-Up System</h1>
+      <p class="summary">A ranked set of directions for upgrading HabitVault's XP, rank clearance, and reward-fund loop without turning it into shallow points farming.</p>
+      <div class="meta">
+        <span class="pill">Date: <time datetime="2026-07-10">2026-07-10</time></span>
+        <span class="pill">Topic: reward-level-up-system</span>
+        <span class="pill">Focus: reward and level-up upgrade</span>
+        <span class="pill">Mode: repo-grounded</span>
+      </div>
+    </header>
+
+    <section class="section" id="grounding-context">
+      <h2>Grounding Context</h2>
+      <div class="card">
+        <p>HabitVault already has a reward model: backend ranks define four levels from Novice to Legend and unlock access to a rewards fund; XP is computed from completed habit logs by difficulty; inactive users lose 5 percent of XP per day after two inactive days; available spending is derived from rank and weekly spend caps. Direct code references: <code>backend/routers/vault.py:15</code>, <code>backend/routers/vault.py:16</code>, <code>backend/routers/vault.py:54</code>, <code>backend/routers/vault.py:66</code>, <code>backend/routers/vault.py:85</code>.</p>
+        <p>The frontend duplicates part of that model. Dashboard ranks and difficulty XP live in <code>frontend/src/views/Dashboard.jsx:5</code> and <code>frontend/src/views/Dashboard.jsx:12</code>; the top-bar EXP modal has its own rank and difficulty constants in <code>frontend/src/components/Nav.jsx:6</code> and <code>frontend/src/components/Nav.jsx:13</code>. The dashboard also computes streak multipliers client-side at <code>frontend/src/views/Dashboard.jsx:37</code>, while the backend XP summary currently sums only base difficulty XP at <code>backend/routers/vault.py:61</code>.</p>
+        <p>The current UI has good surfaces to build on: current clearance, progress bar, fund matrix, quick habit creation, privilege ledger, micro-log, and an EXP modal with next actions. The persistence layer stores only vault settings and transactions, not achievements, missions, rules, or per-redemption intent. Direct schema references: <code>backend/database.py:155</code> and <code>backend/database.py:161</code>.</p>
+        <p>External research weighted the ideas toward progress clarity, meaningful feedback, autonomy, and guardrails. A 2025 gamification preference study found users favored progress bars, concept maps, immediate feedback, and achievements over isolated extrinsic incentives. Self-determination theory work emphasizes autonomy, competence, and relatedness; recent gamification ethics work warns that badges and streaks can normalize risky behavior when they push the wrong activity.</p>
+      </div>
+    </section>
+
+    <section class="section" id="topic-axes">
+      <h2>Topic Axes</h2>
+      <div class="axes">
+        <div class="axis"><strong>XP and rank model</strong><br>How XP is earned, persisted, decayed, capped, and trusted.</div>
+        <div class="axis"><strong>Reward economics</strong><br>How earned progress becomes spendable privileges without runaway or guilt loops.</div>
+        <div class="axis"><strong>Habit feedback loop</strong><br>How daily action feels purposeful beyond checking a box.</div>
+        <div class="axis"><strong>Progression UI and explanation</strong><br>How users understand why they leveled, what unlocks next, and what to do now.</div>
+        <div class="axis"><strong>Ethical guardrails</strong><br>How the system avoids addiction-pattern mechanics and punishing recovery too harshly.</div>
+      </div>
+    </section>
+
+    <section class="section" id="ranked-ideas">
+      <h2>Ranked Ideas</h2>
+      <ol class="jump-list">
+        <li><a href="#idea-1">Server-Authored Progression Ledger</a></li>
+        <li><a href="#idea-2">Mission Board</a></li>
+        <li><a href="#idea-3">Boss Habit Encounters</a></li>
+        <li><a href="#idea-4">Reward Contracts and Receipts</a></li>
+        <li><a href="#idea-5">Comeback Mode</a></li>
+        <li><a href="#idea-6">Level-Up Ceremony and Unlock Preview</a></li>
+        <li><a href="#idea-7">Mastery Achievements</a></li>
+      </ol>
+
+      <article class="card idea" id="idea-1">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">1</span><h3>Server-Authored Progression Ledger</h3></div>
+          <div class="stats"><span class="stat">Axis: XP and rank model</span><span class="stat">Confidence: 92%</span><span class="stat">Complexity: Medium</span></div>
+        </div>
+        <p><strong>Description:</strong> Move all XP, streak multiplier, rank, decay, and unlock calculations into one backend rules engine and return an explainable ledger: "base XP, streak bonus, decay, rank delta, unlock delta." The dashboard and EXP modal become renderers of the same server-authored truth instead of maintaining their own rank math.</p>
+        <div class="diagram" aria-label="Progression ledger sketch">
+          <svg width="760" height="160" viewBox="0 0 760 160" role="img">
+            <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#42d7b4"/></marker></defs>
+            <rect x="18" y="38" width="130" height="64" rx="10" fill="#18212b" stroke="#273342"/><text x="83" y="68" text-anchor="middle" fill="#f4f7f0" font-size="14">Habit logs</text><text x="83" y="88" text-anchor="middle" fill="#9aa8b7" font-size="12">difficulty + date</text>
+            <line x1="150" y1="70" x2="250" y2="70" stroke="#42d7b4" stroke-width="2" marker-end="url(#arrow)"/>
+            <rect x="252" y="24" width="170" height="92" rx="10" fill="#101820" stroke="#42d7b4"/><text x="337" y="58" text-anchor="middle" fill="#f4f7f0" font-size="14">Rules engine</text><text x="337" y="80" text-anchor="middle" fill="#9aa8b7" font-size="12">base + bonus + decay</text>
+            <line x1="424" y1="70" x2="524" y2="70" stroke="#42d7b4" stroke-width="2" marker-end="url(#arrow)"/>
+            <rect x="526" y="38" width="210" height="64" rx="10" fill="#18212b" stroke="#273342"/><text x="631" y="66" text-anchor="middle" fill="#f4f7f0" font-size="14">Explainable ledger</text><text x="631" y="88" text-anchor="middle" fill="#9aa8b7" font-size="12">Dashboard + EXP modal</text>
+          </svg>
+        </div>
+        <p class="basis"><strong>Basis:</strong> direct: rank constants and XP values appear in backend <code>backend/routers/vault.py:15-20</code>, dashboard <code>frontend/src/views/Dashboard.jsx:5-16</code>, and top-bar modal <code>frontend/src/components/Nav.jsx:6-17</code>; backend XP ignores frontend streak multipliers because it sums only difficulty XP in <code>backend/routers/vault.py:61</code>.</p>
+        <p><strong>Rationale:</strong> Trust is the foundation for rewards. If the same action can show different XP depending on which component calculates it, every later improvement is built on shaky ground.</p>
+        <p><strong>Downsides:</strong> Requires a backend response contract change and frontend migration. Existing local DB data will need clear migration semantics if stored ledger entries are added.</p>
+      </article>
+
+      <article class="card idea" id="idea-2">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">2</span><h3>Mission Board</h3></div>
+          <div class="stats"><span class="stat">Axis: Habit feedback loop</span><span class="stat">Confidence: 88%</span><span class="stat">Complexity: Medium</span></div>
+        </div>
+        <p><strong>Description:</strong> Add daily and weekly missions that package habits into meaningful objectives: "3 focus mornings," "2 health anchors," "clear all scheduled habits before 9pm." Missions award bonus XP or unlock previews only when they reinforce real behavior, not arbitrary app clicking.</p>
+        <p class="basis"><strong>Basis:</strong> direct: Dashboard already has a "Daily Action Zone" and quick habit checklist at <code>frontend/src/views/Dashboard.jsx:303-361</code>. external: the 2025 gamification preference study favored progress, immediate feedback, and achievements when integrated with the learning process rather than isolated rewards.</p>
+        <p><strong>Rationale:</strong> Missions turn a flat checklist into short-term goals with a visible finish line. They also give the system more room to reward consistency, variety, and keystone actions without inflating every habit's base XP.</p>
+        <p><strong>Downsides:</strong> Needs mission generation rules and storage. Bad missions would feel arbitrary, so the first version should use simple deterministic templates.</p>
+      </article>
+
+      <article class="card idea" id="idea-3">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">3</span><h3>Boss Habit Encounters</h3></div>
+          <div class="stats"><span class="stat">Axis: Habit feedback loop</span><span class="stat">Confidence: 78%</span><span class="stat">Complexity: Medium</span></div>
+        </div>
+        <p><strong>Description:</strong> Let the user mark one habit as the weekly "boss habit." Completing it several times in the week unlocks a larger, named reward or rank boost. Missing it does not erase the week; it changes the boss state to "wounded" and routes the user into comeback actions.</p>
+        <p class="basis"><strong>Basis:</strong> reasoned: the current system treats all completed logs as base XP plus difficulty. A boss mechanic gives the app a way to emphasize the habit that matters most without making every habit high stakes. This supports competence by making mastery visible.</p>
+        <p><strong>Rationale:</strong> A boss habit creates focus. It gives the user an answer to "what matters most this week?" and avoids the common gamification failure where easy low-value habits dominate the score.</p>
+        <p><strong>Downsides:</strong> Needs careful copy to avoid shame. The system must prevent users from choosing trivial boss habits just to farm XP.</p>
+      </article>
+
+      <article class="card idea" id="idea-4">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">4</span><h3>Reward Contracts and Receipts</h3></div>
+          <div class="stats"><span class="stat">Axis: Reward economics</span><span class="stat">Confidence: 84%</span><span class="stat">Complexity: Medium</span></div>
+        </div>
+        <p><strong>Description:</strong> Upgrade "Claim / log spend" into planned reward contracts. A contract states the reward, cost, required clearance, optional cooling-off period, and which habits funded it. When redeemed, the receipt shows the chain from habits to XP to unlocked spend.</p>
+        <p class="basis"><strong>Basis:</strong> direct: the backend stores only transaction amount, kind, label, and created_at in <code>backend/database.py:161-166</code>; the dashboard already displays available spend and logs spends in <code>frontend/src/views/Dashboard.jsx:268-299</code>.</p>
+        <p><strong>Rationale:</strong> This turns rewards from impulse permission into deliberate reinforcement. It also makes the "Rewards Fund" emotionally legible: the user can see what behavior paid for what reward.</p>
+        <p><strong>Downsides:</strong> Adds more data entry. It should start as optional "plan reward" flow, not block quick spend logging.</p>
+      </article>
+
+      <article class="card idea" id="idea-5">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">5</span><h3>Comeback Mode</h3></div>
+          <div class="stats"><span class="stat">Axis: Ethical guardrails</span><span class="stat">Confidence: 81%</span><span class="stat">Complexity: Medium</span></div>
+        </div>
+        <p><strong>Description:</strong> Replace pure decay punishment with a recovery state after missed days. Comeback Mode shows the XP decay, explains why it happened, and offers a small set of recovery missions that reduce future decay or restore a portion of lost XP.</p>
+        <p class="basis"><strong>Basis:</strong> direct: backend XP decays by 5 percent per day after two inactive days in <code>backend/routers/vault.py:66-73</code>, while the dashboard copy warns that a missed non-negotiable can freeze clearance for 24 hours at <code>frontend/src/views/Dashboard.jsx:300</code>. external: SDT research warns that controlled motivation without autonomy can reduce well-being.</p>
+        <p><strong>Rationale:</strong> The system should create re-entry, not abandonment. A recovery mechanic preserves consequence while preventing one bad week from becoming "why bother?"</p>
+        <p><strong>Downsides:</strong> Needs tuning so users cannot exploit recovery loops for bonus XP. It also needs calm language, not guilt copy.</p>
+      </article>
+
+      <article class="card idea" id="idea-6">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">6</span><h3>Level-Up Ceremony and Unlock Preview</h3></div>
+          <div class="stats"><span class="stat">Axis: Progression UI and explanation</span><span class="stat">Confidence: 86%</span><span class="stat">Complexity: Low</span></div>
+        </div>
+        <p><strong>Description:</strong> When the user crosses a rank threshold, show a compact level-up ceremony: old level, new level, what changed, new spendable clearance, and the next unlock. The EXP modal should also show a persistent "next unlock preview" even before level-up.</p>
+        <p class="basis"><strong>Basis:</strong> direct: the dashboard already renders current clearance and XP progress at <code>frontend/src/views/Dashboard.jsx:247-265</code>, and the EXP modal renders next-rank remaining XP at <code>frontend/src/components/Nav.jsx:113-118</code>.</p>
+        <p><strong>Rationale:</strong> This is a high-value small move. It makes the existing model feel intentional by explaining "what just happened" at the moment motivation is highest.</p>
+        <p><strong>Downsides:</strong> It is mostly UI unless backed by a persisted level-up event, so it should not be the only upgrade.</p>
+      </article>
+
+      <article class="card idea" id="idea-7">
+        <div class="idea-head">
+          <div class="idea-title"><span class="rank">7</span><h3>Mastery Achievements</h3></div>
+          <div class="stats"><span class="stat">Axis: XP and rank model</span><span class="stat">Confidence: 74%</span><span class="stat">Complexity: Medium</span></div>
+        </div>
+        <p><strong>Description:</strong> Add achievements that represent durable mastery, not vanity badges: first 7-day streak, 30 completions of one hard habit, first planned reward redeemed, first comeback completed, all-clear week. Achievements unlock small privileges or cosmetic status in the EXP modal.</p>
+        <p class="basis"><strong>Basis:</strong> external: recent gamification research favors achievements when they support the underlying activity, while research on negative gamification effects flags points, badges, and leaderboards as risky when irrelevant. direct: the app currently has a privilege ledger but no achievement storage or collection surface.</p>
+        <p><strong>Rationale:</strong> Achievements can make progress multi-dimensional: rank is total XP, achievements are proof of specific behavior patterns.</p>
+        <p><strong>Downsides:</strong> Easy to overbuild. Avoid dozens of badges; ship a small mastery set tied to meaningful habit outcomes.</p>
+      </article>
+    </section>
+
+    <section class="section" id="rejection-summary">
+      <h2>Rejection Summary</h2>
+      <table>
+        <thead><tr><th>#</th><th>Idea</th><th>Reason Rejected</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Social leaderboard</td><td>Local-first single-user app mismatch, and competitive ranking risks controlled motivation without clear benefit.</td></tr>
+          <tr><td>2</td><td>Random loot boxes</td><td>Ethically poor fit for a habit and spending-control product; rewards chance-seeking instead of mastery.</td></tr>
+          <tr><td>3</td><td>Public sharing cards</td><td>Interesting later, but not grounded in current local-first data model or privacy posture.</td></tr>
+          <tr><td>4</td><td>Marketplace of perks</td><td>Too much surface area before reward contracts and rule trust exist.</td></tr>
+          <tr><td>5</td><td>Daily push notifications</td><td>Potentially useful, but requires notification infrastructure and is less central than making the reward loop meaningful.</td></tr>
+          <tr><td>6</td><td>Custom rank names</td><td>Nice polish, but below the meeting-test compared with rule correctness and mission design.</td></tr>
+          <tr><td>7</td><td>Seasonal challenges</td><td>Could be a mission-board variant later; rejected as a standalone direction.</td></tr>
+          <tr><td>8</td><td>Penalty-only consequence contracts</td><td>Too punitive relative to the app's need for sustainable habit recovery.</td></tr>
+          <tr><td>9</td><td>Avatar cosmetics</td><td>Fun but not sufficiently grounded in the existing reward fund and clearance concept.</td></tr>
+          <tr><td>10</td><td>Full skill tree by life domain</td><td>Potentially strong but too large and less directly connected to current rank/fund implementation than missions and achievements.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section" id="sources">
+      <h2>Sources and References</h2>
+      <ul class="sources">
+        <li><code>backend/routers/vault.py</code> - backend XP, rank, decay, fund access, and transaction endpoints.</li>
+        <li><code>frontend/src/views/Dashboard.jsx</code> - HabitVault dashboard, progress bar, privilege ledger, action zone, and reward spend UI.</li>
+        <li><code>frontend/src/components/Nav.jsx</code> - EXP modal constants and next-actions UI.</li>
+        <li><code>backend/database.py</code> - current vault settings and transaction schema.</li>
+        <li><a href="https://arxiv.org/abs/2512.08551">Gamification with Purpose: What Learners Prefer to Motivate Their Learning</a> - progress, feedback, and achievement preferences.</li>
+        <li><a href="https://arxiv.org/abs/2405.12639">Self-Determination Theory and HCI Games Research</a> - cautions around shallow SDT use and need-supportive design.</li>
+        <li><a href="https://arxiv.org/abs/2601.04841">A Longitudinal Analysis of Gamification in Untappd</a> - ethical reflection on badges, streaks, and risky behavior normalization.</li>
+        <li><a href="https://arxiv.org/abs/1708.04418">An Exploratory Study of Health Habit Formation Through Gamification</a> - habit formation and game mechanics in health applications.</li>
+      </ul>
+    </section>
+
+    <footer class="composition-signal">Composed 2026-07-10T00:00Z by ce-ideate from the prompt "how can the reward and level up system to upgrade".</footer>
+  </main>
+</body>
+</html>

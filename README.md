@@ -55,10 +55,43 @@ uvicorn app:app --reload --port 8200
 | Goals     | `GET/POST /api/goals`, `PATCH/DELETE /api/goals/{id}`, key-results, milestones, habit links |
 | Schedule  | `GET/POST /api/blocks` (overlap → `409`), `PATCH/DELETE /api/blocks/{id}` |
 | Calendar  | `GET/POST /api/events`, `PATCH/DELETE /api/events/{id}` |
+| Vault     | `GET /api/vault`, `POST /api/vault/fund`, `POST /api/vault/spend`, boss habit, comeback, reward contracts, redemption receipts |
 | Export    | `GET /api/export/{module}.csv`, `GET /api/export/all.json` |
 
 The Productivity Index is a weighted blend: **habits 40% · tasks 35% ·
 schedule 25%** (see `kpi.py`).
+
+HabitVault progression is server-authored. `GET /api/vault` returns XP,
+rank, clearance, missions, weekly boss habit state, comeback state, planned
+reward contracts, receipts, achievements and next actions. Planned rewards are
+created through `POST /api/vault/contracts` and redeemed through
+`POST /api/vault/contracts/{id}/redeem`; quick spend logging remains available
+through `POST /api/vault/spend`.
+
+Daily action state is date-scoped: today's checklist and daily missions reset
+with the calendar date. XP is lifetime progression from completed habit logs,
+with the existing drift rule applied after inactivity.
+
+### Optional FinDash reward fund
+
+By default, HabitVault uses the local `vault_settings.total_fund`. To sync the
+fund from FinDash account `1245` (`Reward Fund`), configure either an explicit
+balance URL or a base URL:
+
+```bash
+export FINDASH_BALANCE_URL="https://findash.example.com/api/accounts/1245/balance"
+# or:
+export FINDASH_BASE_URL="https://findash.example.com"
+
+export FINDASH_API_KEY="..."
+export FINDASH_REWARD_FUND_ACCOUNT_ID="1245"
+export FINDASH_REWARD_FUND_NAME="Reward Fund"
+```
+
+`FINDASH_BALANCE_URL` may include `{account_id}`. The adapter accepts common
+JSON fields such as `accounting_balance`, `current_balance`, `balance`, or
+`amount`; if FinDash is not configured or cannot be reached, the vault falls
+back to the local stored fund.
 
 ## 2 · Frontend (port 5200)
 

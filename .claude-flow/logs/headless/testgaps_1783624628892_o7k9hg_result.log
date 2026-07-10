@@ -1,0 +1,17 @@
+[2026-07-09T19:17:11.359Z] RESULT
+============================================================
+{
+  "success": false,
+  "output": "You've hit your session limit · resets 6:50am (Asia/Singapore)\n",
+  "parsedOutput": {
+    "sections": [],
+    "codeBlocks": []
+  },
+  "durationMs": 2467,
+  "model": "sonnet",
+  "sandboxMode": "permissive",
+  "workerType": "testgaps",
+  "timestamp": "2026-07-09T19:17:11.359Z",
+  "executionId": "testgaps_1783624628892_o7k9hg",
+  "error": "Process exited with code 1"
+}

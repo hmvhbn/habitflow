@@ -70,7 +70,7 @@ export function MiniCalendar() {
           const isToday = n === today;
           return (
             <div key={i} className={`mono mc-day${isToday ? " today" : ""}`}
-              style={{ color: n === null ? "transparent" : isToday ? "#2D2A24" : "var(--ink)" }}>
+              style={{ color: n === null ? "transparent" : isToday ? "var(--parchment)" : "var(--ink)" }}>
               {n ?? "·"}
             </div>
           );

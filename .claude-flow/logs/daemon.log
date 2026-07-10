@@ -1,0 +1,183 @@
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled map (interval: 900s, first run in 0s)
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled audit (interval: 600s, first run in 120s)
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled optimize (interval: 900s, first run in 240s)
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled consolidate (interval: 1800s, first run in 360s)
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled testgaps (interval: 1200s, first run in 480s)
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled backup (interval: 86400s, first run in 600s)
+[2026-07-09T17:34:10.142Z] [INFO] Scheduled harness (interval: 21600s, first run in 720s)
+[2026-07-09T17:34:10.142Z] [INFO] Lifecycle monitor active (ttl=43200s)
+[2026-07-09T17:34:10.144Z] [INFO] Daemon started (PID: 667722, CPUs: 16, workers: 7, maxCpuLoad: 12.8, minFreeMemoryPercent: 10%)
+[2026-07-09T17:34:10.144Z] [INFO] Claude Code headless mode available - AI workers enabled
+[2026-07-09T17:34:10.145Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T17:34:10.146Z] [INFO] Worker map completed in 1ms
+[2026-07-09T17:36:10.147Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T17:36:10.147Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T17:36:46.121Z] [INFO] Worker audit completed in 35974ms
+[2026-07-09T17:38:10.148Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T17:38:10.148Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T17:40:10.147Z] [INFO] Starting worker: consolidate (2/2 concurrent)
+[2026-07-09T17:40:10.148Z] [INFO] Consolidate worker: distillation skipped (no-db)
+[2026-07-09T17:40:10.148Z] [INFO] Worker consolidate completed in 1ms
+[2026-07-09T17:40:10.945Z] [INFO] Worker optimize completed in 120798ms
+[2026-07-09T17:42:10.146Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T17:42:10.146Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T17:44:10.146Z] [INFO] Starting worker: backup (2/2 concurrent)
+[2026-07-09T17:44:10.147Z] [INFO] Worker backup completed in 1ms
+[2026-07-09T17:45:46.534Z] [INFO] Worker testgaps completed in 216388ms
+[2026-07-09T17:46:10.146Z] [INFO] Starting worker: harness (1/2 concurrent)
+[2026-07-09T17:46:10.163Z] [INFO] Worker harness completed in 17ms
+[2026-07-09T17:46:46.121Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T17:46:46.121Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T17:47:22.895Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T17:47:22.895Z] [INFO] Worker audit completed in 36774ms
+[2026-07-09T17:49:10.150Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T17:49:10.150Z] [INFO] Worker map completed in 0ms
+[2026-07-09T17:55:10.946Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T17:55:10.946Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T17:55:13.629Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T17:55:13.629Z] [INFO] Worker optimize completed in 2683ms
+[2026-07-09T17:57:22.896Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T17:57:22.896Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T17:58:01.329Z] [INFO] Worker audit completed in 38433ms
+[2026-07-09T18:04:10.161Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T18:04:10.162Z] [INFO] Worker map completed in 1ms
+[2026-07-09T18:05:46.538Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T18:05:46.538Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T18:08:01.334Z] [INFO] Starting worker: audit (2/2 concurrent)
+[2026-07-09T18:08:01.334Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T18:09:12.737Z] [INFO] Worker testgaps completed in 206199ms
+[2026-07-09T18:35:06.431Z] [INFO] Starting worker: consolidate (2/2 concurrent)
+[2026-07-09T18:35:06.431Z] [INFO] Consolidate worker: distillation skipped (no-db)
+[2026-07-09T18:35:06.431Z] [INFO] Worker consolidate completed in 8ms
+[2026-07-09T18:35:09.898Z] [INFO] Starting worker: optimize (2/2 concurrent)
+[2026-07-09T18:35:09.898Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T18:37:01.352Z] [INFO] Worker optimize completed in 111455ms
+[2026-07-09T18:37:57.707Z] [WARN] Headless audit returned success=false (Execution timed out after 300000ms); falling back to local mode
+[2026-07-09T18:37:57.708Z] [INFO] Worker audit completed in 1796374ms
+[2026-07-09T18:44:06.436Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T18:44:06.436Z] [INFO] Worker map completed in 1ms
+[2026-07-09T18:47:57.713Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T18:47:57.713Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T18:49:05.217Z] [INFO] Worker audit completed in 67505ms
+[2026-07-09T18:52:01.355Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T18:52:01.355Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T18:54:09.004Z] [INFO] Starting worker: testgaps (2/2 concurrent)
+[2026-07-09T18:54:09.004Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T18:54:37.891Z] [INFO] Worker optimize completed in 156537ms
+[2026-07-09T18:57:08.889Z] [INFO] Worker testgaps completed in 179886ms
+[2026-07-09T18:59:05.218Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T18:59:05.218Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T18:59:06.445Z] [INFO] Starting worker: map (2/2 concurrent)
+[2026-07-09T18:59:06.446Z] [INFO] Worker map completed in 1ms
+[2026-07-09T19:00:21.550Z] [INFO] Worker audit completed in 76333ms
+[2026-07-09T19:05:06.433Z] [INFO] Starting worker: consolidate (1/2 concurrent)
+[2026-07-09T19:05:06.433Z] [INFO] Consolidate worker: distillation skipped (no-db)
+[2026-07-09T19:05:06.433Z] [INFO] Worker consolidate completed in 1ms
+[2026-07-09T19:09:37.894Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T19:09:37.894Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T19:10:21.554Z] [INFO] Starting worker: audit (2/2 concurrent)
+[2026-07-09T19:10:21.554Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T19:11:40.575Z] [INFO] Worker optimize completed in 122682ms
+[2026-07-09T19:11:53.901Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:11:53.902Z] [INFO] Worker audit completed in 92349ms
+[2026-07-09T19:14:06.454Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T19:14:06.455Z] [INFO] Worker map completed in 1ms
+[2026-07-09T19:17:08.892Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T19:17:08.892Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T19:17:11.360Z] [WARN] Headless testgaps returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:17:11.360Z] [INFO] Worker testgaps completed in 2469ms
+[2026-07-09T19:21:53.906Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T19:21:53.906Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T19:21:56.729Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:21:56.729Z] [INFO] Worker audit completed in 2824ms
+[2026-07-09T19:26:40.581Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T19:26:40.581Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T19:26:43.030Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:26:43.030Z] [INFO] Worker optimize completed in 2450ms
+[2026-07-09T19:29:06.464Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T19:29:06.464Z] [INFO] Worker map completed in 1ms
+[2026-07-09T19:31:56.731Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T19:31:56.731Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T19:31:59.494Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:31:59.494Z] [INFO] Worker audit completed in 2764ms
+[2026-07-09T19:35:06.440Z] [INFO] Starting worker: consolidate (1/2 concurrent)
+[2026-07-09T19:35:06.440Z] [INFO] Consolidate worker: distillation skipped (no-db)
+[2026-07-09T19:35:06.440Z] [INFO] Worker consolidate completed in 1ms
+[2026-07-09T19:37:11.366Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T19:37:11.366Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T19:37:14.716Z] [WARN] Headless testgaps returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:37:14.717Z] [INFO] Worker testgaps completed in 3351ms
+[2026-07-09T19:41:43.033Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T19:41:43.033Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T19:41:45.656Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:41:45.657Z] [INFO] Worker optimize completed in 2625ms
+[2026-07-09T19:41:59.497Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T19:41:59.497Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T19:42:02.062Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:42:02.062Z] [INFO] Worker audit completed in 2566ms
+[2026-07-09T19:44:06.476Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T19:44:06.477Z] [INFO] Worker map completed in 2ms
+[2026-07-09T19:52:02.065Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T19:52:02.065Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T19:52:04.508Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:52:04.508Z] [INFO] Worker audit completed in 2444ms
+[2026-07-09T19:56:45.664Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T19:56:45.664Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T19:56:48.965Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:56:48.965Z] [INFO] Worker optimize completed in 3302ms
+[2026-07-09T19:57:14.720Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T19:57:14.720Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T19:57:17.752Z] [WARN] Headless testgaps returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T19:57:17.752Z] [INFO] Worker testgaps completed in 3033ms
+[2026-07-09T19:59:06.489Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T19:59:06.489Z] [INFO] Worker map completed in 1ms
+[2026-07-09T20:02:04.511Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T20:02:04.511Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T20:02:06.876Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:02:06.876Z] [INFO] Worker audit completed in 2366ms
+[2026-07-09T20:05:06.452Z] [INFO] Starting worker: consolidate (1/2 concurrent)
+[2026-07-09T20:05:06.452Z] [INFO] Consolidate worker: distillation skipped (no-db)
+[2026-07-09T20:05:06.452Z] [INFO] Worker consolidate completed in 1ms
+[2026-07-09T20:11:48.979Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T20:11:48.979Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T20:11:51.670Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:11:51.671Z] [INFO] Worker optimize completed in 2701ms
+[2026-07-09T20:12:06.879Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T20:12:06.879Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T20:12:09.406Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:12:09.406Z] [INFO] Worker audit completed in 2528ms
+[2026-07-09T20:14:06.506Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T20:14:06.506Z] [INFO] Worker map completed in 8ms
+[2026-07-09T20:17:17.763Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T20:17:17.764Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T20:17:20.827Z] [WARN] Headless testgaps returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:17:20.827Z] [INFO] Worker testgaps completed in 3072ms
+[2026-07-09T20:22:09.411Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T20:22:09.411Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T20:22:11.840Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:22:11.840Z] [INFO] Worker audit completed in 2430ms
+[2026-07-09T20:26:51.674Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T20:26:51.674Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T20:26:54.269Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:26:54.270Z] [INFO] Worker optimize completed in 2597ms
+[2026-07-09T20:29:06.509Z] [INFO] Starting worker: map (1/2 concurrent)
+[2026-07-09T20:29:06.510Z] [INFO] Worker map completed in 2ms
+[2026-07-09T20:32:11.842Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T20:32:11.842Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T20:32:14.210Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:32:14.210Z] [INFO] Worker audit completed in 2369ms
+[2026-07-09T20:35:06.465Z] [INFO] Starting worker: consolidate (1/2 concurrent)
+[2026-07-09T20:35:06.465Z] [INFO] Consolidate worker: distillation skipped (no-db)
+[2026-07-09T20:35:06.465Z] [INFO] Worker consolidate completed in 1ms
+[2026-07-09T20:37:20.833Z] [INFO] Starting worker: testgaps (1/2 concurrent)
+[2026-07-09T20:37:20.834Z] [INFO] Running testgaps in headless mode (Claude Code AI)
+[2026-07-09T20:37:23.642Z] [WARN] Headless testgaps returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:37:23.643Z] [INFO] Worker testgaps completed in 2811ms
+[2026-07-09T20:41:54.273Z] [INFO] Starting worker: optimize (1/2 concurrent)
+[2026-07-09T20:41:54.273Z] [INFO] Running optimize in headless mode (Claude Code AI)
+[2026-07-09T20:41:57.550Z] [WARN] Headless optimize returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:41:57.551Z] [INFO] Worker optimize completed in 3279ms
+[2026-07-09T20:42:14.214Z] [INFO] Starting worker: audit (1/2 concurrent)
+[2026-07-09T20:42:14.214Z] [INFO] Running audit in headless mode (Claude Code AI)
+[2026-07-09T20:42:16.706Z] [WARN] Headless audit returned success=false (Process exited with code 1); falling back to local mode
+[2026-07-09T20:42:16.706Z] [INFO] Worker audit completed in 2493ms

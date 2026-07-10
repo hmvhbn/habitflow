@@ -1,0 +1,215 @@
+[2026-07-09T19:11:40.574Z] RESULT
+============================================================
+{
+  "success": true,
+  "output": "Good picture. Let me compile the full analysis now.\n\n---\n\n## Performance Analysis: HabitFlow\n\n---\n\n### 1. N+1 Query Patterns\n\n#### A. `list_habits` — 4N+1 queries per request\n\n`habits.py:_serialize` runs 4 separate queries **per habit**:\n\n```python\n# habits.py:21-32  — called once per habit in list_habits\ndef _serialize(conn, h):\n    d[\"done\"]   = kpi.is_done_today(conn, h)   # → 1 SELECT per habit\n    d[\"streak\"] = kpi.streak(conn, h)           # → _logs_for() = 1 SELECT per habit\n    d[\"best\"]   = kpi.best_streak(conn, h)      # → _logs_for() = 1 SELECT per habit\n    lg = conn.execute(\"SELECT value FROM habit_logs WHERE habit_id=? ...\", ...)  # 1 more\n```\n\nFix: bulk-fetch all logs once, pass the pre-built index in:\n\n```python\ndef _serialize(conn, h, logs_index: dict) -> dict:\n    today_iso = kpi.iso(date.today())\n    today_log = logs_index.get(h[\"id\"], {}).get(today_iso)\n    d[\"done\"]  = today_log is not None and today_log[\"status\"] == \"completed\"\n    d[\"value\"] = (today_log[\"value\"] if today_log else 0) or 0\n    d[\"streak\"] = kpi.streak_from_index(logs_index.get(h[\"id\"], {}), h)\n    d[\"best\"]   = kpi.best_streak_from_index(logs_index.get(h[\"id\"], {}), h)\n    return d\n\n@router.get(\"\")\ndef list_habits(include_archived: bool = False, db = Depends(get_db)):\n    rows = db.execute(...).fetchall()\n    all_logs = db.execute(\"SELECT habit_id, log_date, value, status FROM habit_logs\").fetchall()\n    index = {}\n    for r in all_logs:\n        index.setdefault(r[\"habit_id\"], {})[r[\"log_date\"]] = r\n    return [_serialize(db, h, index) for h in rows]\n```\n\n#### B. `list_tasks` — classic N+1 (tasks.py:34-35)\n\n```python\nrows = db.execute(\"SELECT id FROM tasks ...\").fetchall()\nreturn [_task_with_subtasks(db, r[\"id\"]) for r in rows]  # 2 queries × N tasks\n```\n\nFix: join in a single query, group in Python:\n\n```python\n@router.get(\"/tasks\")\ndef list_tasks(db = Depends(get_db)):\n    tasks = {r[\"id\"]: dict(r) for r in db.execute(\n        \"SELECT * FROM tasks ORDER BY sort_order, created_at\").fetchall()}\n    for t in tasks.values():\n        t[\"subtasks\"] = []\n    subs = db.execute(\"SELECT id, task_id, label, done FROM subtasks\").fetchall()\n    for s in subs:\n        if s[\"task_id\"] in tasks:\n            tasks[s[\"task_id\"]][\"subtasks\"].append(dict(s))\n    return list(tasks.values())\n```\n\n#### C. `kpi.summary` — double streak + is_done_today × N (kpi.py:280-306)\n\n```python\n# kpi.py:280 — streak() called TWICE per habit: once for sort key, once for the dict\nfor h in sorted(habits, key=lambda r: -streak(conn, r)):   # N queries\n    streaks.append({\"streak\": streak(conn, h)})             # N queries again\n\n# kpi.py:304 — N more queries\n\"habits_done\": sum(1 for h in habits if is_done_today(conn, h)),\n```\n\nFix:\n\n```python\n# compute once, reuse\nall_logs = kpi._all_logs_index(conn)\nstreak_map = {h[\"id\"]: kpi.streak_from_index(all_logs, h) for h in habits}\nsorted_habits = sorted(habits, key=lambda h: -streak_map[h[\"id\"]])\nstreaks = [{\"id\": h[\"id\"], \"name\": h[\"name\"], \"streak\": streak_map[h[\"id\"]], ...}\n           for h in sorted_habits[:5]]\n```\n\n#### D. `goals._serialize` — 5 queries per goal (goals.py:21-36)\n\n```python\n# goals.py:26-35 — list_goals calls _serialize per goal = 5N queries\nd[\"key_results\"]  = db.execute(\"SELECT * FROM key_results WHERE goal_id=?\", ...)\nd[\"milestones\"]   = db.execute(\"SELECT * FROM milestones WHERE goal_id=?\", ...)\nd[\"habit_ids\"]    = db.execute(\"SELECT habit_id FROM goal_habit_links WHERE goal_id=?\", ...)\nd[\"links\"]        = len(habit_ids) + db.execute(\"SELECT COUNT(*) FROM tasks WHERE goal_id=?\", ...)\nd[\"pct\"]          = kpi.goal_progress(db, gid)   # more queries inside\n```\n\nFix: bulk-fetch all child rows, then partition by `goal_id` in Python.\n\n---\n\n### 2. Missing Database Indexes\n\nThese tables lack indexes on their most-queried FK columns:\n\n```sql\n-- subtasks.task_id queried on every task fetch\nCREATE INDEX IF NOT EXISTS idx_subtasks_task ON subtasks(task_id);\n\n-- goal children, all queried per goal in list_goals\nCREATE INDEX IF NOT EXISTS idx_key_results_goal ON key_results(goal_id);\nCREATE INDEX IF NOT EXISTS idx_milestones_goal ON milestones(goal_id);\nCREATE INDEX IF NOT EXISTS idx_goal_habit_links_goal ON goal_habit_links(goal_id);\n\n-- tasks.goal_id queried in goal_progress and goal _serialize\nCREATE INDEX IF NOT EXISTS idx_tasks_goal ON tasks(goal_id);\n```\n\nAdd these to `database.py:SCHEMA`.\n\n---\n\n### 3. React Unnecessary Re-renders\n\n#### A. `wrap` recreated every render (App.jsx:64)\n\n```jsx\n// App.jsx:64 — new function reference every render → all handlers are new refs\nconst wrap = (fn) => async (...args) => { ... };\n\nconst onCheckin = wrap(async (id, body) => { ... });  // new ref every render\n```\n\nFix: `useCallback` for `wrap`, or define handlers individually with `useCallback`:\n\n```jsx\nconst onCheckin = useCallback(async (id, body) => {\n  try {\n    await api.habitCheckin(id, body);\n    setHabits(await api.habits());\n    refreshSummary();\n  } catch (ex) {\n    setErr(ex.message);\n    toast(ex.message, { tone: \"error\" });\n  }\n}, [refreshSummary, toast]);\n```\n\n#### B. `HabitCard` re-renders on every parent update (Habits.jsx:25)\n\n`HabitCard` is an expensive card with progress bar computation. No `React.memo` → re-renders whenever the habits array changes, even for unrelated habits:\n\n```jsx\n// Wrap with memo and stable callback refs\nconst HabitCard = React.memo(function HabitCard({ h, onCheckin, onHabitDelete }) {\n  // ... existing code\n});\n```\n\n#### C. Fetch-after-mutation waterfalls (App.jsx:73-169)\n\nEvery mutation does: `await api.mutate(...)` → `await api.fetchAll()`. The API already returns the updated object. Use the response instead:\n\n```jsx\n// Instead of:\nconst onCheckin = wrap(async (id, body) => {\n  await api.habitCheckin(id, body);\n  setHabits(await api.habits());  // second round-trip unnecessary\n});\n\n// Do:\nconst onCheckin = useCallback(async (id, body) => {\n  const updated = await api.habitCheckin(id, body);  // returns serialized habit\n  setHabits(prev => prev.map(h => h.id === id ? updated : h));\n  refreshSummary();\n}, [refreshSummary]);\n```\n\nSame pattern applies to `onTaskToggle`, `onHabitCreate`, `onTaskCreate`, etc.\n\n---\n\n### 4. Memory Leak: Uncleaned Timeout\n\n```jsx\n// Dashboard.jsx:149-152\nconst triggerBurst = () => {\n  setBurst(true);\n  window.setTimeout(() => setBurst(false), 700);  // timer never cleared on unmount\n};\n```\n\nFix:\n\n```jsx\nconst burstTimer = useRef(null);\nconst triggerBurst = useCallback(() => {\n  setBurst(true);\n  burstTimer.current = window.setTimeout(() => setBurst(false), 700);\n}, []);\n\nuseEffect(() => () => clearTimeout(burstTimer.current), []);\n```\n\n---\n\n### 5. Redundant Computations\n\n#### A. `_logs_for` called 3× per habit in `_serialize` (kpi.py:54-58)\n\n`streak`, `best_streak`, and `is_done_today` each call `_logs_for` independently — 3 separate `SELECT` calls per habit when serializing. Addressed by the N+1 fix above (pass bulk index).\n\n#### B. `_all_logs_index` full table scan called multiple times in `summary` (kpi.py:119-125)\n\n```python\n# kpi.py:147 and kpi.py:197 and kpi.py:207 — each call rebuilds the full index\ndef completion_on(conn, habits, d):\n    return _completion_on(habits, d, _all_logs_index(conn))  # full scan each call\n```\n\n`summary` calls `completion_on` once directly and via `productivity_index`, then `weekly_completion` and `heatmap` build the index again. Call `_all_logs_index` once at the top of `summary` and thread it through.\n\n#### C. Dashboard activity log re-computed every render (Dashboard.jsx:410-415)\n\n```jsx\n// Dashboard.jsx:410-415 — spread + map + slice on every render\n{[\n  ...activity,\n  ...(vault?.transactions ?? []).map((tx) => `...`),\n].slice(0, 6).map((line, index) => <p key={...}>{line}</p>)}\n```\n\nFix:\n\n```jsx\nconst logLines = useMemo(() =>\n  [...activity, ...(vault?.transactions ?? []).map(tx => `...`)].slice(0, 6),\n  [activity, vault?.transactions]\n);\n```\n\n---\n\n### 6. Caching Opportunity\n\nThe `/api/kpi/summary` endpoint is the most expensive (O(N) queries per habit) and is called after every mutation via `refreshSummary`. Add a short server-side TTL cache:\n\n```python\n# kpi.py\nimport functools, time\n\n_summary_cache: dict = {}\n\ndef summary_cached(conn, ttl=3):\n    now = time.monotonic()\n    if _summary_cache.get(\"ts\", 0) + ttl > now:\n        return _summary_cache[\"data\"]\n    result = summary(conn)\n    _summary_cache.update(ts=now, data=result)\n    return result\n```\n\nInvalidate on any write (`checkin`, `create_task`, `toggle`) by clearing `_summary_cache`. This prevents 5+ redundant full recomputes per interaction.\n\n---\n\n### Priority Order\n\n| # | Issue | Impact | Effort |\n|---|-------|--------|--------|\n| 1 | `list_tasks` N+1 | High | Low |\n| 2 | `_serialize` (habits) N+1 | High | Medium |\n| 3 | `summary` double streak + is_done × N | High | Medium |\n| 4 | Missing FK indexes | Medium | Low |\n| 5 | Fetch-after-mutation in React | Medium | Medium |\n| 6 | `wrap` not in `useCallback` | Medium | Low |\n| 7 | `HabitCard` not memoized | Low | Low |\n| 8 | Timeout leak in Dashboard | Low | Low |\n| 9 | Summary TTL cache | Medium | Low |\n",
+  "parsedOutput": {
+    "sections": [
+      {
+        "title": "Performance Analysis: HabitFlow",
+        "content": "\n---\n\n",
+        "level": 2
+      },
+      {
+        "title": "1. N+1 Query Patterns",
+        "content": "\n",
+        "level": 3
+      },
+      {
+        "title": "A. `list_habits` — 4N+1 queries per request",
+        "content": "\n`habits.py:_serialize` runs 4 separate queries **per habit**:\n\n```python\n",
+        "level": 4
+      },
+      {
+        "title": "habits.py:21-32  — called once per habit in list_habits",
+        "content": "def _serialize(conn, h):\n    d[\"done\"]   = kpi.is_done_today(conn, h)   # → 1 SELECT per habit\n    d[\"streak\"] = kpi.streak(conn, h)           # → _logs_for() = 1 SELECT per habit\n    d[\"best\"]   = kpi.best_streak(conn, h)      # → _logs_for() = 1 SELECT per habit\n    lg = conn.execute(\"SELECT value FROM habit_logs WHERE habit_id=? ...\", ...)  # 1 more\n```\n\nFix: bulk-fetch all logs once, pass the pre-built index in:\n\n```python\ndef _serialize(conn, h, logs_index: dict) -> dict:\n    today_iso = kpi.iso(date.today())\n    today_log = logs_index.get(h[\"id\"], {}).get(today_iso)\n    d[\"done\"]  = today_log is not None and today_log[\"status\"] == \"completed\"\n    d[\"value\"] = (today_log[\"value\"] if today_log else 0) or 0\n    d[\"streak\"] = kpi.streak_from_index(logs_index.get(h[\"id\"], {}), h)\n    d[\"best\"]   = kpi.best_streak_from_index(logs_index.get(h[\"id\"], {}), h)\n    return d\n\n@router.get(\"\")\ndef list_habits(include_archived: bool = False, db = Depends(get_db)):\n    rows = db.execute(...).fetchall()\n    all_logs = db.execute(\"SELECT habit_id, log_date, value, status FROM habit_logs\").fetchall()\n    index = {}\n    for r in all_logs:\n        index.setdefault(r[\"habit_id\"], {})[r[\"log_date\"]] = r\n    return [_serialize(db, h, index) for h in rows]\n```\n\n",
+        "level": 1
+      },
+      {
+        "title": "B. `list_tasks` — classic N+1 (tasks.py:34-35)",
+        "content": "\n```python\nrows = db.execute(\"SELECT id FROM tasks ...\").fetchall()\nreturn [_task_with_subtasks(db, r[\"id\"]) for r in rows]  # 2 queries × N tasks\n```\n\nFix: join in a single query, group in Python:\n\n```python\n@router.get(\"/tasks\")\ndef list_tasks(db = Depends(get_db)):\n    tasks = {r[\"id\"]: dict(r) for r in db.execute(\n        \"SELECT * FROM tasks ORDER BY sort_order, created_at\").fetchall()}\n    for t in tasks.values():\n        t[\"subtasks\"] = []\n    subs = db.execute(\"SELECT id, task_id, label, done FROM subtasks\").fetchall()\n    for s in subs:\n        if s[\"task_id\"] in tasks:\n            tasks[s[\"task_id\"]][\"subtasks\"].append(dict(s))\n    return list(tasks.values())\n```\n\n",
+        "level": 4
+      },
+      {
+        "title": "C. `kpi.summary` — double streak + is_done_today × N (kpi.py:280-306)",
+        "content": "\n```python\n",
+        "level": 4
+      },
+      {
+        "title": "kpi.py:280 — streak() called TWICE per habit: once for sort key, once for the dict",
+        "content": "for h in sorted(habits, key=lambda r: -streak(conn, r)):   # N queries\n    streaks.append({\"streak\": streak(conn, h)})             # N queries again\n\n",
+        "level": 1
+      },
+      {
+        "title": "kpi.py:304 — N more queries",
+        "content": "\"habits_done\": sum(1 for h in habits if is_done_today(conn, h)),\n```\n\nFix:\n\n```python\n",
+        "level": 1
+      },
+      {
+        "title": "compute once, reuse",
+        "content": "all_logs = kpi._all_logs_index(conn)\nstreak_map = {h[\"id\"]: kpi.streak_from_index(all_logs, h) for h in habits}\nsorted_habits = sorted(habits, key=lambda h: -streak_map[h[\"id\"]])\nstreaks = [{\"id\": h[\"id\"], \"name\": h[\"name\"], \"streak\": streak_map[h[\"id\"]], ...}\n           for h in sorted_habits[:5]]\n```\n\n",
+        "level": 1
+      },
+      {
+        "title": "D. `goals._serialize` — 5 queries per goal (goals.py:21-36)",
+        "content": "\n```python\n",
+        "level": 4
+      },
+      {
+        "title": "goals.py:26-35 — list_goals calls _serialize per goal = 5N queries",
+        "content": "d[\"key_results\"]  = db.execute(\"SELECT * FROM key_results WHERE goal_id=?\", ...)\nd[\"milestones\"]   = db.execute(\"SELECT * FROM milestones WHERE goal_id=?\", ...)\nd[\"habit_ids\"]    = db.execute(\"SELECT habit_id FROM goal_habit_links WHERE goal_id=?\", ...)\nd[\"links\"]        = len(habit_ids) + db.execute(\"SELECT COUNT(*) FROM tasks WHERE goal_id=?\", ...)\nd[\"pct\"]          = kpi.goal_progress(db, gid)   # more queries inside\n```\n\nFix: bulk-fetch all child rows, then partition by `goal_id` in Python.\n\n---\n\n",
+        "level": 1
+      },
+      {
+        "title": "2. Missing Database Indexes",
+        "content": "\nThese tables lack indexes on their most-queried FK columns:\n\n```sql\n-- subtasks.task_id queried on every task fetch\nCREATE INDEX IF NOT EXISTS idx_subtasks_task ON subtasks(task_id);\n\n-- goal children, all queried per goal in list_goals\nCREATE INDEX IF NOT EXISTS idx_key_results_goal ON key_results(goal_id);\nCREATE INDEX IF NOT EXISTS idx_milestones_goal ON milestones(goal_id);\nCREATE INDEX IF NOT EXISTS idx_goal_habit_links_goal ON goal_habit_links(goal_id);\n\n-- tasks.goal_id queried in goal_progress and goal _serialize\nCREATE INDEX IF NOT EXISTS idx_tasks_goal ON tasks(goal_id);\n```\n\nAdd these to `database.py:SCHEMA`.\n\n---\n\n",
+        "level": 3
+      },
+      {
+        "title": "3. React Unnecessary Re-renders",
+        "content": "\n",
+        "level": 3
+      },
+      {
+        "title": "A. `wrap` recreated every render (App.jsx:64)",
+        "content": "\n```jsx\n// App.jsx:64 — new function reference every render → all handlers are new refs\nconst wrap = (fn) => async (...args) => { ... };\n\nconst onCheckin = wrap(async (id, body) => { ... });  // new ref every render\n```\n\nFix: `useCallback` for `wrap`, or define handlers individually with `useCallback`:\n\n```jsx\nconst onCheckin = useCallback(async (id, body) => {\n  try {\n    await api.habitCheckin(id, body);\n    setHabits(await api.habits());\n    refreshSummary();\n  } catch (ex) {\n    setErr(ex.message);\n    toast(ex.message, { tone: \"error\" });\n  }\n}, [refreshSummary, toast]);\n```\n\n",
+        "level": 4
+      },
+      {
+        "title": "B. `HabitCard` re-renders on every parent update (Habits.jsx:25)",
+        "content": "\n`HabitCard` is an expensive card with progress bar computation. No `React.memo` → re-renders whenever the habits array changes, even for unrelated habits:\n\n```jsx\n// Wrap with memo and stable callback refs\nconst HabitCard = React.memo(function HabitCard({ h, onCheckin, onHabitDelete }) {\n  // ... existing code\n});\n```\n\n",
+        "level": 4
+      },
+      {
+        "title": "C. Fetch-after-mutation waterfalls (App.jsx:73-169)",
+        "content": "\nEvery mutation does: `await api.mutate(...)` → `await api.fetchAll()`. The API already returns the updated object. Use the response instead:\n\n```jsx\n// Instead of:\nconst onCheckin = wrap(async (id, body) => {\n  await api.habitCheckin(id, body);\n  setHabits(await api.habits());  // second round-trip unnecessary\n});\n\n// Do:\nconst onCheckin = useCallback(async (id, body) => {\n  const updated = await api.habitCheckin(id, body);  // returns serialized habit\n  setHabits(prev => prev.map(h => h.id === id ? updated : h));\n  refreshSummary();\n}, [refreshSummary]);\n```\n\nSame pattern applies to `onTaskToggle`, `onHabitCreate`, `onTaskCreate`, etc.\n\n---\n\n",
+        "level": 4
+      },
+      {
+        "title": "4. Memory Leak: Uncleaned Timeout",
+        "content": "\n```jsx\n// Dashboard.jsx:149-152\nconst triggerBurst = () => {\n  setBurst(true);\n  window.setTimeout(() => setBurst(false), 700);  // timer never cleared on unmount\n};\n```\n\nFix:\n\n```jsx\nconst burstTimer = useRef(null);\nconst triggerBurst = useCallback(() => {\n  setBurst(true);\n  burstTimer.current = window.setTimeout(() => setBurst(false), 700);\n}, []);\n\nuseEffect(() => () => clearTimeout(burstTimer.current), []);\n```\n\n---\n\n",
+        "level": 3
+      },
+      {
+        "title": "5. Redundant Computations",
+        "content": "\n",
+        "level": 3
+      },
+      {
+        "title": "A. `_logs_for` called 3× per habit in `_serialize` (kpi.py:54-58)",
+        "content": "\n`streak`, `best_streak`, and `is_done_today` each call `_logs_for` independently — 3 separate `SELECT` calls per habit when serializing. Addressed by the N+1 fix above (pass bulk index).\n\n",
+        "level": 4
+      },
+      {
+        "title": "B. `_all_logs_index` full table scan called multiple times in `summary` (kpi.py:119-125)",
+        "content": "\n```python\n",
+        "level": 4
+      },
+      {
+        "title": "kpi.py:147 and kpi.py:197 and kpi.py:207 — each call rebuilds the full index",
+        "content": "def completion_on(conn, habits, d):\n    return _completion_on(habits, d, _all_logs_index(conn))  # full scan each call\n```\n\n`summary` calls `completion_on` once directly and via `productivity_index`, then `weekly_completion` and `heatmap` build the index again. Call `_all_logs_index` once at the top of `summary` and thread it through.\n\n",
+        "level": 1
+      },
+      {
+        "title": "C. Dashboard activity log re-computed every render (Dashboard.jsx:410-415)",
+        "content": "\n```jsx\n// Dashboard.jsx:410-415 — spread + map + slice on every render\n{[\n  ...activity,\n  ...(vault?.transactions ?? []).map((tx) => `...`),\n].slice(0, 6).map((line, index) => <p key={...}>{line}</p>)}\n```\n\nFix:\n\n```jsx\nconst logLines = useMemo(() =>\n  [...activity, ...(vault?.transactions ?? []).map(tx => `...`)].slice(0, 6),\n  [activity, vault?.transactions]\n);\n```\n\n---\n\n",
+        "level": 4
+      },
+      {
+        "title": "6. Caching Opportunity",
+        "content": "\nThe `/api/kpi/summary` endpoint is the most expensive (O(N) queries per habit) and is called after every mutation via `refreshSummary`. Add a short server-side TTL cache:\n\n```python\n",
+        "level": 3
+      },
+      {
+        "title": "kpi.py",
+        "content": "import functools, time\n\n_summary_cache: dict = {}\n\ndef summary_cached(conn, ttl=3):\n    now = time.monotonic()\n    if _summary_cache.get(\"ts\", 0) + ttl > now:\n        return _summary_cache[\"data\"]\n    result = summary(conn)\n    _summary_cache.update(ts=now, data=result)\n    return result\n```\n\nInvalidate on any write (`checkin`, `create_task`, `toggle`) by clearing `_summary_cache`. This prevents 5+ redundant full recomputes per interaction.\n\n---\n\n",
+        "level": 1
+      },
+      {
+        "title": "Priority Order",
+        "content": "| # | Issue | Impact | Effort |\n|---|-------|--------|--------|\n| 1 | `list_tasks` N+1 | High | Low |\n| 2 | `_serialize` (habits) N+1 | High | Medium |\n| 3 | `summary` double streak + is_done × N | High | Medium |\n| 4 | Missing FK indexes | Medium | Low |\n| 5 | Fetch-after-mutation in React | Medium | Medium |\n| 6 | `wrap` not in `useCallback` | Medium | Low |\n| 7 | `HabitCard` not memoized | Low | Low |\n| 8 | Timeout leak in Dashboard | Low | Low |\n| 9 | Summary TTL cache | Medium | Low |",
+        "level": 3
+      }
+    ],
+    "codeBlocks": [
+      {
+        "language": "python",
+        "code": "# habits.py:21-32  — called once per habit in list_habits\ndef _serialize(conn, h):\n    d[\"done\"]   = kpi.is_done_today(conn, h)   # → 1 SELECT per habit\n    d[\"streak\"] = kpi.streak(conn, h)           # → _logs_for() = 1 SELECT per habit\n    d[\"best\"]   = kpi.best_streak(conn, h)      # → _logs_for() = 1 SELECT per habit\n    lg = conn.execute(\"SELECT value FROM habit_logs WHERE habit_id=? ...\", ...)  # 1 more"
+      },
+      {
+        "language": "python",
+        "code": "def _serialize(conn, h, logs_index: dict) -> dict:\n    today_iso = kpi.iso(date.today())\n    today_log = logs_index.get(h[\"id\"], {}).get(today_iso)\n    d[\"done\"]  = today_log is not None and today_log[\"status\"] == \"completed\"\n    d[\"value\"] = (today_log[\"value\"] if today_log else 0) or 0\n    d[\"streak\"] = kpi.streak_from_index(logs_index.get(h[\"id\"], {}), h)\n    d[\"best\"]   = kpi.best_streak_from_index(logs_index.get(h[\"id\"], {}), h)\n    return d\n\n@router.get(\"\")\ndef list_habits(include_archived: bool = False, db = Depends(get_db)):\n    rows = db.execute(...).fetchall()\n    all_logs = db.execute(\"SELECT habit_id, log_date, value, status FROM habit_logs\").fetchall()\n    index = {}\n    for r in all_logs:\n        index.setdefault(r[\"habit_id\"], {})[r[\"log_date\"]] = r\n    return [_serialize(db, h, index) for h in rows]"
+      },
+      {
+        "language": "python",
+        "code": "rows = db.execute(\"SELECT id FROM tasks ...\").fetchall()\nreturn [_task_with_subtasks(db, r[\"id\"]) for r in rows]  # 2 queries × N tasks"
+      },
+      {
+        "language": "python",
+        "code": "@router.get(\"/tasks\")\ndef list_tasks(db = Depends(get_db)):\n    tasks = {r[\"id\"]: dict(r) for r in db.execute(\n        \"SELECT * FROM tasks ORDER BY sort_order, created_at\").fetchall()}\n    for t in tasks.values():\n        t[\"subtasks\"] = []\n    subs = db.execute(\"SELECT id, task_id, label, done FROM subtasks\").fetchall()\n    for s in subs:\n        if s[\"task_id\"] in tasks:\n            tasks[s[\"task_id\"]][\"subtasks\"].append(dict(s))\n    return list(tasks.values())"
+      },
+      {
+        "language": "python",
+        "code": "# kpi.py:280 — streak() called TWICE per habit: once for sort key, once for the dict\nfor h in sorted(habits, key=lambda r: -streak(conn, r)):   # N queries\n    streaks.append({\"streak\": streak(conn, h)})             # N queries again\n\n# kpi.py:304 — N more queries\n\"habits_done\": sum(1 for h in habits if is_done_today(conn, h)),"
+      },
+      {
+        "language": "python",
+        "code": "# compute once, reuse\nall_logs = kpi._all_logs_index(conn)\nstreak_map = {h[\"id\"]: kpi.streak_from_index(all_logs, h) for h in habits}\nsorted_habits = sorted(habits, key=lambda h: -streak_map[h[\"id\"]])\nstreaks = [{\"id\": h[\"id\"], \"name\": h[\"name\"], \"streak\": streak_map[h[\"id\"]], ...}\n           for h in sorted_habits[:5]]"
+      },
+      {
+        "language": "python",
+        "code": "# goals.py:26-35 — list_goals calls _serialize per goal = 5N queries\nd[\"key_results\"]  = db.execute(\"SELECT * FROM key_results WHERE goal_id=?\", ...)\nd[\"milestones\"]   = db.execute(\"SELECT * FROM milestones WHERE goal_id=?\", ...)\nd[\"habit_ids\"]    = db.execute(\"SELECT habit_id FROM goal_habit_links WHERE goal_id=?\", ...)\nd[\"links\"]        = len(habit_ids) + db.execute(\"SELECT COUNT(*) FROM tasks WHERE goal_id=?\", ...)\nd[\"pct\"]          = kpi.goal_progress(db, gid)   # more queries inside"
+      },
+      {
+        "language": "sql",
+        "code": "-- subtasks.task_id queried on every task fetch\nCREATE INDEX IF NOT EXISTS idx_subtasks_task ON subtasks(task_id);\n\n-- goal children, all queried per goal in list_goals\nCREATE INDEX IF NOT EXISTS idx_key_results_goal ON key_results(goal_id);\nCREATE INDEX IF NOT EXISTS idx_milestones_goal ON milestones(goal_id);\nCREATE INDEX IF NOT EXISTS idx_goal_habit_links_goal ON goal_habit_links(goal_id);\n\n-- tasks.goal_id queried in goal_progress and goal _serialize\nCREATE INDEX IF NOT EXISTS idx_tasks_goal ON tasks(goal_id);"
+      },
+      {
+        "language": "jsx",
+        "code": "// App.jsx:64 — new function reference every render → all handlers are new refs\nconst wrap = (fn) => async (...args) => { ... };\n\nconst onCheckin = wrap(async (id, body) => { ... });  // new ref every render"
+      },
+      {
+        "language": "jsx",
+        "code": "const onCheckin = useCallback(async (id, body) => {\n  try {\n    await api.habitCheckin(id, body);\n    setHabits(await api.habits());\n    refreshSummary();\n  } catch (ex) {\n    setErr(ex.message);\n    toast(ex.message, { tone: \"error\" });\n  }\n}, [refreshSummary, toast]);"
+      },
+      {
+        "language": "jsx",
+        "code": "// Wrap with memo and stable callback refs\nconst HabitCard = React.memo(function HabitCard({ h, onCheckin, onHabitDelete }) {\n  // ... existing code\n});"
+      },
+      {
+        "language": "jsx",
+        "code": "// Instead of:\nconst onCheckin = wrap(async (id, body) => {\n  await api.habitCheckin(id, body);\n  setHabits(await api.habits());  // second round-trip unnecessary\n});\n\n// Do:\nconst onCheckin = useCallback(async (id, body) => {\n  const updated = await api.habitCheckin(id, body);  // returns serialized habit\n  setHabits(prev => prev.map(h => h.id === id ? updated : h));\n  refreshSummary();\n}, [refreshSummary]);"
+      },
+      {
+        "language": "jsx",
+        "code": "// Dashboard.jsx:149-152\nconst triggerBurst = () => {\n  setBurst(true);\n  window.setTimeout(() => setBurst(false), 700);  // timer never cleared on unmount\n};"
+      },
+      {
+        "language": "jsx",
+        "code": "const burstTimer = useRef(null);\nconst triggerBurst = useCallback(() => {\n  setBurst(true);\n  burstTimer.current = window.setTimeout(() => setBurst(false), 700);\n}, []);\n\nuseEffect(() => () => clearTimeout(burstTimer.current), []);"
+      },
+      {
+        "language": "python",
+        "code": "# kpi.py:147 and kpi.py:197 and kpi.py:207 — each call rebuilds the full index\ndef completion_on(conn, habits, d):\n    return _completion_on(habits, d, _all_logs_index(conn))  # full scan each call"
+      },
+      {
+        "language": "jsx",
+        "code": "// Dashboard.jsx:410-415 — spread + map + slice on every render\n{[\n  ...activity,\n  ...(vault?.transactions ?? []).map((tx) => `...`),\n].slice(0, 6).map((line, index) => <p key={...}>{line}</p>)}"
+      },
+      {
+        "language": "jsx",
+        "code": "const logLines = useMemo(() =>\n  [...activity, ...(vault?.transactions ?? []).map(tx => `...`)].slice(0, 6),\n  [activity, vault?.transactions]\n);"
+      },
+      {
+        "language": "python",
+        "code": "# kpi.py\nimport functools, time\n\n_summary_cache: dict = {}\n\ndef summary_cached(conn, ttl=3):\n    now = time.monotonic()\n    if _summary_cache.get(\"ts\", 0) + ttl > now:\n        return _summary_cache[\"data\"]\n    result = summary(conn)\n    _summary_cache.update(ts=now, data=result)\n    return result"
+      }
+    ]
+  },
+  "durationMs": 122679,
+  "model": "sonnet",
+  "sandboxMode": "permissive",
+  "workerType": "optimize",
+  "timestamp": "2026-07-09T19:11:40.573Z",
+  "executionId": "optimize_1783624177894_nsg9pp"
+}

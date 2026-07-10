@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Ideation: HabitFlow UI/UX Improvements</title>
+  <style>
+    :root {
+      --bg: #090d12;
+      --panel: #121821;
+      --panel-2: #18212b;
+      --ink: #f4f7f0;
+      --muted: #a8b3c1;
+      --line: #273342;
+      --accent: #42d7b4;
+      --accent-2: #7dd3fc;
+      --warn: #f6c453;
+      --danger: #f07878;
+      --soft: rgba(66, 215, 180, .1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-image:
+        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    main { width: min(980px, calc(100vw - 32px)); margin: 0 auto; padding: 42px 0 56px; }
+    header { margin-bottom: 28px; }
+    .eyebrow, dt, th { font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--warn); }
+    h1, h2, h3 { line-height: 1.1; margin: 0; }
+    h1 { font-size: clamp(32px, 5vw, 56px); letter-spacing: -0.02em; }
+    h2 { font-size: 25px; margin: 34px 0 14px; }
+    h3 { font-size: 19px; margin: 0 0 10px; }
+    p { margin: 0 0 12px; max-width: 76ch; }
+    a { color: var(--accent-2); }
+    code { color: var(--accent-2); background: rgba(125,211,252,.08); padding: 1px 5px; border-radius: 5px; }
+    .meta, .stats, .axes, .jump-list, .card, table { border: 1px solid var(--line); background: rgba(18,24,33,.92); border-radius: 8px; }
+    .meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; margin-top: 22px; }
+    .meta div { padding: 13px 14px; background: var(--panel); }
+    .meta span { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; overflow: hidden; margin: 24px 0; }
+    .stats div { padding: 16px; background: var(--panel-2); }
+    .stats strong { display: block; font-size: 27px; line-height: 1; }
+    .stats span { color: var(--muted); font-size: 12px; }
+    .axes { padding: 15px 18px; display: grid; gap: 8px; }
+    .axis { display: flex; gap: 10px; align-items: center; }
+    .dot { width: 8px; height: 8px; border-radius: 99px; background: var(--accent); flex: 0 0 auto; }
+    .jump-list { padding: 14px 18px; margin-bottom: 18px; }
+    .jump-list ol { margin: 8px 0 0 20px; padding: 0; }
+    .card { padding: 20px; margin: 16px 0; box-shadow: 0 18px 40px -30px #000; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .rank { color: #07100f; background: var(--accent); border-radius: 99px; padding: 5px 9px; font: 800 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+    dl { display: grid; grid-template-columns: 112px 1fr; gap: 8px 14px; margin: 14px 0 0; }
+    dd { margin: 0; color: var(--muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill { border: 1px solid var(--line); background: #0d131a; color: var(--muted); border-radius: 99px; padding: 5px 9px; font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .pill.good { color: var(--accent); background: var(--soft); border-color: rgba(66,215,180,.38); }
+    .diagram { margin: 14px 0 4px; border: 1px solid var(--line); border-radius: 8px; background: #0d131a; padding: 12px; overflow: auto; }
+    svg text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--ink); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; overflow: hidden; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    td { color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    .sources li { margin: 6px 0; color: var(--muted); }
+    footer { margin-top: 36px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 16px; }
+    @media (max-width: 760px) {
+      main { padding-top: 28px; }
+      .meta, .stats { grid-template-columns: 1fr 1fr; }
+      dl { grid-template-columns: 1fr; }
+      .card-head { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">CE Ideation</div>
+    <h1>Ideation: HabitFlow UI/UX Improvements</h1>
+    <p>Grounded pass on the current HabitFlow/HabitVault React UI. The strongest opportunity is not a new feature category; it is making the existing habit, reward, planning, and command surfaces feel like one clear daily loop.</p>
+    <section class="meta" aria-label="Metadata">
+      <div><div class="eyebrow">Date</div><span><time datetime="2026-07-10">2026-07-10</time></span></div>
+      <div><div class="eyebrow">Topic</div><span>ui-ux-improvements</span></div>
+      <div><div class="eyebrow">Focus</div><span>UI and UX improvements</span></div>
+      <div><div class="eyebrow">Mode</div><span>repo-grounded</span></div>
+    </section>
+  </header>
+
+  <section class="stats" aria-label="Ideation counts">
+    <div><strong>18</strong><span>raw ideas considered</span></div>
+    <div><strong>7</strong><span>ranked survivors</span></div>
+    <div><strong>5</strong><span>topic axes covered</span></div>
+    <div><strong>11</strong><span>ideas cut or folded</span></div>
+  </section>
+
+  <section id="grounding-context">
+    <h2>Grounding Context</h2>
+    <p>HabitFlow Pro is a local-first personal habit tracker and productivity dashboard with six modules over a FastAPI/SQLite backend and React/Vite frontend. The README describes an editorial quantified-self visual style and calls out keyboard-operable controls, visible focus rings, AA contrast, reduced-motion handling, and responsive layouts.</p>
+    <p>The current UI has a polished dark "HabitVault" dashboard: a left rail with dashboard/goals/habits/tasks/schedule/calendar, a sticky topbar with command search and focus, and a three-column reward cockpit. The main dashboard centers on "Check off to rank up," while the right rail contains missions, boss habit, comeback mode, reward contracts, receipts, achievements, privileges, trend, and micro-log.</p>
+    <p>Code evidence shows repeated inline create forms across habits, tasks, goals, schedule, and calendar; visible Day/Week/Month calendar tabs where only month rendering exists; a command palette that already jumps and completes some items; and accessibility scaffolding that is partially strong but inconsistent around custom clickable wrappers, small controls, browser alerts/confirms, and hidden search on mobile.</p>
+    <p>External grounding: NN/g recommends progressive disclosure for complex apps by showing important options first and deferring specialized ones; NN/g's heuristics emphasize status visibility, real-world language, user control, recognition over recall, and minimalist focus; WCAG 2.2 adds focus, target size, dragging, and redundant-entry criteria; interface-habit research suggests stable cues matter for repeated interactions; habit-intervention research suggests rewards can support durable engagement when framed clearly.</p>
+  </section>
+
+  <section id="topic-axes">
+    <h2>Topic Axes</h2>
+    <div class="axes">
+      <div class="axis"><span class="dot"></span><span>Daily action loop</span></div>
+      <div class="axis"><span class="dot"></span><span>Reward economy comprehension</span></div>
+      <div class="axis"><span class="dot"></span><span>Cross-module creation workflows</span></div>
+      <div class="axis"><span class="dot"></span><span>Calendar and schedule planning surfaces</span></div>
+      <div class="axis"><span class="dot"></span><span>Accessibility and interaction semantics</span></div>
+    </div>
+  </section>
+
+  <section id="ranked-ideas">
+    <h2>Ranked Ideas</h2>
+    <nav class="jump-list" aria-label="Ranked idea links">
+      <div class="eyebrow">Jump List</div>
+      <ol>
+        <li><a href="#idea-1">Today Loop Cockpit</a></li>
+        <li><a href="#idea-2">Explain the Reward Economy as Earn -> Unlock -> Spend</a></li>
+        <li><a href="#idea-3">Create Drawer and Form Primitive</a></li>
+        <li><a href="#idea-4">Make Calendar and Schedule Honest Planning Surfaces</a></li>
+        <li><a href="#idea-5">Expand Cmd/Ctrl+K into the Power-User Action Layer</a></li>
+        <li><a href="#idea-6">First-Run Momentum Path</a></li>
+        <li><a href="#idea-7">Accessibility and Interaction Semantics Pass</a></li>
+      </ol>
+    </nav>
+
+    <article class="card" id="idea-1">
+      <div class="card-head"><h3>1. Today Loop Cockpit</h3><span class="rank">#1</span></div>
+      <p><strong>Description:</strong> Reframe the dashboard around a single daily loop: See status, do next action, receive reward feedback, choose the next move. The current three-column control room can become a clearer hierarchy where the center panel always answers "what should I do now?" and the surrounding panels explain why it matters.</p>
+      <dl>
+        <dt>Axis</dt><dd>Daily action loop</dd>
+        <dt>Basis</dt><dd>direct: <code>frontend/src/views/Dashboard.jsx:316</code> starts the habit entry row, <code>Dashboard.jsx:342</code> renders the habit checklist, and <code>Dashboard.jsx:272</code> renders fund status separately. The screenshot shows large empty dashboard zones before a first habit exists.</dd>
+        <dt>Rationale</dt><dd>Users should not have to infer whether HabitVault is primarily a tracker, bank, mission system, or dashboard. A loop structure makes status and next action visible, matching NN/g's system-status heuristic.</dd>
+        <dt>Downsides</dt><dd>Requires reorganizing the dashboard layout and deciding what becomes secondary. It may reduce the dramatic cockpit feel if done too aggressively.</dd>
+        <dt>Confidence</dt><dd>86%</dd>
+        <dt>Complexity</dt><dd>Medium</dd>
+      </dl>
+      <div class="diagram" aria-label="Today loop diagram">
+        <svg width="650" height="145" viewBox="0 0 650 145" role="img" aria-label="Status leads to next action, which leads to reward feedback and then next move">
+          <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#42d7b4"/></marker></defs>
+          <rect x="15" y="38" width="125" height="58" rx="8" fill="#18212b" stroke="#273342"/>
+          <text x="77" y="62" text-anchor="middle">Status</text><text x="77" y="80" text-anchor="middle" fill="#a8b3c1">today / XP / spend</text>
+          <line x1="145" y1="67" x2="205" y2="67" stroke="#42d7b4" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="210" y="38" width="125" height="58" rx="8" fill="#18212b" stroke="#273342"/>
+          <text x="272" y="62" text-anchor="middle">Next action</text><text x="272" y="80" text-anchor="middle" fill="#a8b3c1">habit / task / block</text>
+          <line x1="340" y1="67" x2="400" y2="67" stroke="#42d7b4" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="405" y="38" width="125" height="58" rx="8" fill="#18212b" stroke="#273342"/>
+          <text x="467" y="62" text-anchor="middle">Feedback</text><text x="467" y="80" text-anchor="middle" fill="#a8b3c1">XP / receipt / streak</text>
+          <line x1="530" y1="67" x2="595" y2="67" stroke="#42d7b4" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="618" y="71" text-anchor="middle">repeat</text>
+        </svg>
+      </div>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Highest product leverage</span></div>
+    </article>
+
+    <article class="card" id="idea-2">
+      <div class="card-head"><h3>2. Explain the Reward Economy as Earn -> Unlock -> Spend</h3><span class="rank">#2</span></div>
+      <p><strong>Description:</strong> Turn the reward system into a plain-language model with one visual equation: completed habits and missions earn XP, XP unlocks rank and spendable allowance, planned rewards redeem against that allowance. Keep the high-flavor "vault" theme, but make every term carry an obvious job.</p>
+      <dl>
+        <dt>Axis</dt><dd>Reward economy comprehension</dd>
+        <dt>Basis</dt><dd>direct: <code>Dashboard.jsx:272</code> shows locked fund, available spend, and weekly spend; <code>RewardContracts.jsx:45</code>, <code>:66</code>, <code>:89</code>, <code>:104</code>, <code>:141</code>, and <code>:154</code> split missions, boss habit, comeback, contracts, receipts, and mastery into separate sections. external: NN/g's real-world-language heuristic warns against internal jargon.</dd>
+        <dt>Rationale</dt><dd>The right rail is interesting but vocabulary-heavy. A user who understands "what makes money available" will trust the system and know how to improve their state.</dd>
+        <dt>Downsides</dt><dd>This may require product-copy decisions and could reduce some thematic flavor. The reward model must remain honest to server-authored progression.</dd>
+        <dt>Confidence</dt><dd>84%</dd>
+        <dt>Complexity</dt><dd>Medium</dd>
+      </dl>
+      <div class="diagram" aria-label="Reward economy diagram">
+        <svg width="650" height="130" viewBox="0 0 650 130" role="img" aria-label="Earn to unlock to spend flow">
+          <defs><marker id="arrow2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#f6c453"/></marker></defs>
+          <rect x="20" y="35" width="150" height="58" rx="8" fill="#18212b" stroke="#273342"/>
+          <text x="95" y="59" text-anchor="middle">Earn</text><text x="95" y="78" text-anchor="middle" fill="#a8b3c1">habits + missions</text>
+          <line x1="175" y1="64" x2="245" y2="64" stroke="#f6c453" stroke-width="2" marker-end="url(#arrow2)"/>
+          <rect x="250" y="35" width="150" height="58" rx="8" fill="#18212b" stroke="#273342"/>
+          <text x="325" y="59" text-anchor="middle">Unlock</text><text x="325" y="78" text-anchor="middle" fill="#a8b3c1">rank + allowance</text>
+          <line x1="405" y1="64" x2="475" y2="64" stroke="#f6c453" stroke-width="2" marker-end="url(#arrow2)"/>
+          <rect x="480" y="35" width="150" height="58" rx="8" fill="#18212b" stroke="#273342"/>
+          <text x="555" y="59" text-anchor="middle">Spend</text><text x="555" y="78" text-anchor="middle" fill="#a8b3c1">contract + receipt</text>
+        </svg>
+      </div>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Clarifies current flagship feature</span></div>
+    </article>
+
+    <article class="card" id="idea-3">
+      <div class="card-head"><h3>3. Create Drawer and Form Primitive</h3><span class="rank">#3</span></div>
+      <p><strong>Description:</strong> Replace the repeated "inline input plus toggle options" pattern with a reusable create drawer or expandable form primitive that supports simple create first and advanced fields on request. Use the same surface for habits, tasks, goals, schedule blocks, and calendar events.</p>
+      <dl>
+        <dt>Axis</dt><dd>Cross-module creation workflows</dd>
+        <dt>Basis</dt><dd>direct: <code>Habits.jsx:140</code>, <code>Tasks.jsx:103</code>, <code>Goals.jsx:157</code>, <code>Schedule.jsx:67</code>, and <code>Calendar.jsx:57</code> each implement a similar card with an input, options toggle, and add button. external: NN/g progressive disclosure says primary options should appear first and secondary options should be disclosed on request.</dd>
+        <dt>Rationale</dt><dd>This is a compounding UX and code improvement: one familiar creation interaction across modules, fewer styling inconsistencies, better validation, and easier mobile handling.</dd>
+        <dt>Downsides</dt><dd>Requires extracting shared components and carefully preserving each module's domain-specific fields.</dd>
+        <dt>Confidence</dt><dd>82%</dd>
+        <dt>Complexity</dt><dd>Medium</dd>
+      </dl>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Compounding design-system value</span></div>
+    </article>
+
+    <article class="card" id="idea-4">
+      <div class="card-head"><h3>4. Make Calendar and Schedule Honest Planning Surfaces</h3><span class="rank">#4</span></div>
+      <p><strong>Description:</strong> Either implement the advertised Day and Week calendar modes and a scan-friendly schedule agenda, or remove the nonfunctional affordances until they are real. A planning tool needs reliable mode semantics: when a tab changes state, the view should actually change.</p>
+      <dl>
+        <dt>Axis</dt><dd>Calendar and schedule planning surfaces</dd>
+        <dt>Basis</dt><dd>direct: <code>Calendar.jsx:101</code> stores <code>vtab</code>, <code>Calendar.jsx:155</code> renders Day/Week/Month buttons, but <code>Calendar.jsx:163</code> onward always renders the month grid. <code>Schedule.jsx:145</code> renders a dense absolute-positioned timeline with no agenda fallback.</dd>
+        <dt>Rationale</dt><dd>Tabs that do not change content violate consistency and standards. Adding honest modes or removing the tabs improves trust and reduces confusion.</dd>
+        <dt>Downsides</dt><dd>Real Day/Week views are nontrivial; removing tabs is simpler but less ambitious.</dd>
+        <dt>Confidence</dt><dd>78%</dd>
+        <dt>Complexity</dt><dd>Medium</dd>
+      </dl>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Trust and planning clarity</span></div>
+    </article>
+
+    <article class="card" id="idea-5">
+      <div class="card-head"><h3>5. Expand Cmd/Ctrl+K into the Power-User Action Layer</h3><span class="rank">#5</span></div>
+      <p><strong>Description:</strong> Build on the existing command palette so repeated users can create a habit/task/event, complete a quantitative habit step, set boss habit, log spend, jump to today's schedule block, and open a specific goal. Treat it as the fast path for frequent actions, not only a navigation overlay.</p>
+      <dl>
+        <dt>Axis</dt><dd>Cross-module creation workflows</dd>
+        <dt>Basis</dt><dd>direct: <code>App.jsx:18</code> registers global Cmd/Ctrl+K, <code>CommandPalette.jsx:20</code> adds navigation items, <code>:26</code> adds actions, <code>:42</code> adds habit actions, and <code>:58</code> adds task completions. external: NN/g's flexibility heuristic supports accelerators for experienced users.</dd>
+        <dt>Rationale</dt><dd>The app is local-first and repeated-use. A stronger command palette lets power users preserve flow without hunting through modules.</dd>
+        <dt>Downsides</dt><dd>Needs careful ranking and labels so the palette does not become noisy. Some actions require confirmation or parameter capture.</dd>
+        <dt>Confidence</dt><dd>76%</dd>
+        <dt>Complexity</dt><dd>Medium</dd>
+      </dl>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Leverages existing surface</span></div>
+    </article>
+
+    <article class="card" id="idea-6">
+      <div class="card-head"><h3>6. First-Run Momentum Path</h3><span class="rank">#6</span></div>
+      <p><strong>Description:</strong> Replace empty states with a guided first session: add one habit, complete it, add a small reward fund, create a reward contract, and see the first receipt or pending unlock. Keep it light and dismissible, but let the first 3 minutes demonstrate the product's loop.</p>
+      <dl>
+        <dt>Axis</dt><dd>Daily action loop</dd>
+        <dt>Basis</dt><dd>direct: <code>Dashboard.jsx:343</code> shows "No daily habits yet"; <code>RewardContracts.jsx:125</code> shows no planned rewards; <code>RewardContracts.jsx:143</code> shows no receipts. external: habit-intervention research in education found contest/reward interventions can improve later engagement, suggesting initial reward framing matters.</dd>
+        <dt>Rationale</dt><dd>The current empty app makes users assemble the concept themselves. A first-run path turns the empty state into a working demo using real data.</dd>
+        <dt>Downsides</dt><dd>Risks feeling tutorial-heavy. It should be task-shaped, not explanatory copy-heavy.</dd>
+        <dt>Confidence</dt><dd>74%</dd>
+        <dt>Complexity</dt><dd>Low</dd>
+      </dl>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Best quick win</span></div>
+    </article>
+
+    <article class="card" id="idea-7">
+      <div class="card-head"><h3>7. Accessibility and Interaction Semantics Pass</h3><span class="rank">#7</span></div>
+      <p><strong>Description:</strong> Standardize native buttons versus custom clickable wrappers, ensure small icon controls meet modern target-size guidance, replace blocking browser alerts/confirms with in-app confirmation or undo patterns, and make hidden mobile affordances reachable through bottom nav or command actions.</p>
+      <dl>
+        <dt>Axis</dt><dd>Accessibility and interaction semantics</dd>
+        <dt>Basis</dt><dd>direct: <code>styles.css:29</code> defines focus-visible and reduced-motion support, but <code>common.jsx:15</code> uses a custom role-button wrapper, <code>Schedule.jsx:48</code> uses <code>alert</code>, delete paths use <code>window.confirm</code>, and <code>styles.css:396</code> hides topbar search on mobile. external: WCAG 2.2 includes target-size, focus, dragging, and redundant-entry criteria.</dd>
+        <dt>Rationale</dt><dd>The app already values accessibility; this pass closes inconsistencies before they compound. It also improves mobile and keyboard trust without changing the product model.</dd>
+        <dt>Downsides</dt><dd>Mostly polish and infrastructure work; the user-visible payoff is distributed rather than a single big reveal.</dd>
+        <dt>Confidence</dt><dd>88%</dd>
+        <dt>Complexity</dt><dd>Low</dd>
+      </dl>
+      <div class="pill-row"><span class="pill good">Meeting-test: yes</span><span class="pill">Lowest-risk quality lift</span></div>
+    </article>
+  </section>
+
+  <section id="rejection-summary">
+    <h2>Rejection Summary</h2>
+    <table>
+      <thead><tr><th>#</th><th>Idea</th><th>Reason Rejected</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Habit detail drilldown</td><td>Useful, but starts one level deeper than the more important daily loop problem.</td></tr>
+        <tr><td>2</td><td>Goal-to-habit wiring surface</td><td>Promising future workflow, but less directly grounded in visible UI friction from this pass.</td></tr>
+        <tr><td>3</td><td>Calendar event density upgrade</td><td>Folded into the broader calendar/schedule planning-surface idea.</td></tr>
+        <tr><td>4</td><td>Focus mode session flow</td><td>Mostly a feature expansion rather than improving current UI/UX surfaces.</td></tr>
+        <tr><td>5</td><td>Notification center</td><td>Bell should become real or be removed, but it is below the standalone ambition floor.</td></tr>
+        <tr><td>6</td><td>Mobile-first topbar alternative</td><td>Folded into command-palette and accessibility/mobile semantics.</td></tr>
+        <tr><td>7</td><td>Visual hierarchy lightening pass</td><td>Folded into Today Loop and reward economy progressive disclosure.</td></tr>
+        <tr><td>8</td><td>Plain-language reward labels</td><td>Folded into the reward economy comprehension idea.</td></tr>
+        <tr><td>9</td><td>Inline validation instead of alerts</td><td>Folded into the accessibility and interaction semantics pass.</td></tr>
+        <tr><td>10</td><td>Design-system extraction</td><td>Folded into reusable create drawer and accessibility semantics.</td></tr>
+        <tr><td>11</td><td>Habit history timeline</td><td>Better as a brainstorm variant after selecting a daily-loop or habit-detail direction.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="sources">
+    <h2>Sources &amp; References</h2>
+    <ul class="sources">
+      <li><a href="https://github.com/hmvhbn/habitflow/blob/main/frontend/src/views/Dashboard.jsx">frontend/src/views/Dashboard.jsx</a> - dashboard, daily action zone, reward status.</li>
+      <li><a href="https://github.com/hmvhbn/habitflow/blob/main/frontend/src/components/RewardContracts.jsx">frontend/src/components/RewardContracts.jsx</a> - missions, boss habit, comeback, reward contracts, receipts, achievements.</li>
+      <li><a href="https://github.com/hmvhbn/habitflow/blob/main/frontend/src/views/Calendar.jsx">frontend/src/views/Calendar.jsx</a> - calendar tabs and month rendering.</li>
+      <li><a href="https://github.com/hmvhbn/habitflow/blob/main/frontend/src/views/Schedule.jsx">frontend/src/views/Schedule.jsx</a> - time-blocking surface and alert usage.</li>
+      <li><a href="https://github.com/hmvhbn/habitflow/blob/main/frontend/src/components/CommandPalette.jsx">frontend/src/components/CommandPalette.jsx</a> - command palette action structure.</li>
+      <li><a href="https://github.com/hmvhbn/habitflow/blob/main/frontend/src/styles.css">frontend/src/styles.css</a> - design tokens, accessibility guards, responsive rules.</li>
+      <li><a href="https://www.nngroup.com/articles/progressive-disclosure/">NN/g: Progressive Disclosure</a>.</li>
+      <li><a href="https://www.nngroup.com/articles/ten-usability-heuristics/">NN/g: 10 Usability Heuristics for User Interface Design</a>.</li>
+      <li><a href="https://www.w3.org/TR/WCAG22/">W3C: Web Content Accessibility Guidelines 2.2</a>.</li>
+      <li><a href="https://arxiv.org/abs/2005.06842">Quantifying the Impact of Making and Breaking Interface Habits</a>.</li>
+      <li><a href="https://arxiv.org/abs/2310.10850">Digital interventions and habit formation in educational technology</a>.</li>
+    </ul>
+  </section>
+
+  <footer class="composition-signal">
+    Composed 2026-07-10T00:00:00+08:00 by compound-engineering:ce-ideate from prompt context "how can the ui and ux be improved".
+  </footer>
+</main>
+</body>
+</html>

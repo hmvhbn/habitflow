@@ -13,9 +13,16 @@ Design notes
 from __future__ import annotations
 
 import sqlite3
+import os
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("habitflow.db")
+DEFAULT_DB_PATH = Path(__file__).with_name("habitflow.db")
+DB_PATH = DEFAULT_DB_PATH
+
+
+def get_db_path() -> Path:
+    override = os.environ.get("HABITFLOW_DB_PATH")
+    return Path(override) if override else DB_PATH
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS habits (
@@ -151,13 +158,87 @@ CREATE TABLE IF NOT EXISTS kpi_snapshots (
     task_throughput       INTEGER,
     schedule_adherence    INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS vault_settings (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    total_fund  REAL NOT NULL DEFAULT 0,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vault_transactions (
+    id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL CHECK (kind IN ('deposit','spend')),
+    amount      REAL NOT NULL CHECK (amount > 0),
+    label       TEXT DEFAULT '',
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_vault_transactions_kind_created
+    ON vault_transactions(kind, created_at);
+
+CREATE TABLE IF NOT EXISTS vault_reward_contracts (
+    id                  TEXT PRIMARY KEY,
+    name                TEXT NOT NULL,
+    cost                REAL NOT NULL CHECK (cost > 0),
+    required_rank_level INTEGER NOT NULL DEFAULT 1 CHECK (required_rank_level BETWEEN 1 AND 4),
+    status              TEXT NOT NULL DEFAULT 'planned'
+                            CHECK (status IN ('planned','redeemed')),
+    created_at          TEXT NOT NULL,
+    redeemed_at         TEXT,
+    receipt_id          TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_vault_contracts_status_created
+    ON vault_reward_contracts(status, created_at);
+
+CREATE TABLE IF NOT EXISTS vault_reward_receipts (
+    id          TEXT PRIMARY KEY,
+    contract_id TEXT NOT NULL REFERENCES vault_reward_contracts(id) ON DELETE CASCADE,
+    reward_name TEXT NOT NULL,
+    cost        REAL NOT NULL CHECK (cost > 0),
+    rank_name   TEXT NOT NULL,
+    total_xp    INTEGER NOT NULL,
+    evidence    TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vault_boss_state (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    habit_id    TEXT REFERENCES habits(id) ON DELETE SET NULL,
+    week_start  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vault_comeback_events (
+    id          TEXT PRIMARY KEY,
+    event_date  TEXT UNIQUE NOT NULL,
+    note        TEXT DEFAULT '',
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vault_achievement_unlocks (
+    achievement_key TEXT PRIMARY KEY,
+    unlocked_at     TEXT NOT NULL
+);
 """
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _apply_schema_upgrades(conn: sqlite3.Connection) -> None:
+    """Small idempotent upgrades for existing local SQLite files."""
+    habit_cols = _columns(conn, "habits")
+    if "difficulty" not in habit_cols:
+        conn.execute(
+            "ALTER TABLE habits ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'easy' "
+            "CHECK (difficulty IN ('easy','medium','hard'))"
+        )
 
 
 def get_conn() -> sqlite3.Connection:
     # check_same_thread=False: FastAPI runs sync handlers in a threadpool and each
     # request opens its own short-lived connection (never shared), so this is safe.
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(get_db_path(), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -177,6 +258,7 @@ def init_db() -> None:
     conn = get_conn()
     try:
         conn.executescript(SCHEMA)
+        _apply_schema_upgrades(conn)
         conn.commit()
     finally:
         conn.close()

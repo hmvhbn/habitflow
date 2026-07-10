@@ -1,0 +1,79 @@
+[2026-07-09T17:36:46.120Z] RESULT
+============================================================
+{
+  "success": true,
+  "output": "Manual security audit of provided files:\n\n```json\n{\n  \"vulnerabilities\": [\n    {\n      \"severity\": \"high\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 40,\n      \"description\": \"Unencoded query parameter injection: blocks() method directly interpolates date parameter into URL without URL encoding. Allows query string injection.\",\n      \"code\": \"blocks: (date) => req(`/api/blocks${date ? `?date=${date}` : \\\"\\\"}`)\"\n    },\n    {\n      \"severity\": \"high\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 1,\n      \"description\": \"No authentication mechanism: All API calls lack authorization headers. No visible token/API key handling. Complete absence of auth enforcement.\",\n      \"code\": \"All methods in api.js missing Authorization headers or token management\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 9,\n      \"description\": \"Error information disclosure: Server error details are directly exposed to frontend. Backend error messages may leak sensitive information (paths, DB structure, config).\",\n      \"code\": \"detail = (await res.json()).detail || detail; throw new Error(...)\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 28,\n      \"description\": \"Missing CSRF protection: POST/PATCH/DELETE requests have no CSRF tokens. Vulnerable to cross-site request forgery attacks.\",\n      \"code\": \"vaultFund, habitCreate, taskDelete, etc. - no CSRF token headers\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 1,\n      \"description\": \"No input validation: API methods accept parameters without type/format/range validation. Path and body parameters passed directly to req().\",\n      \"code\": \"habitCheckin(id, body), blockCreate(body), etc. - no validation\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/vite.config.js\",\n      \"line\": 14,\n      \"description\": \"Proxy changeOrigin=true may mask CORS issues during development. Ensure backend validates origins properly in production.\",\n      \"code\": \"proxy: { '/api': { target: 'http://localhost:8200', changeOrigin: true } }\"\n    },\n    {\n      \"severity\": \"low\",\n      \"file\": \"frontend/package.json\",\n      \"line\": 1,\n      \"description\": \"No npm audit baseline documented. Dependency versions should be audited for CVEs. Current versions appear recent but need verification.\",\n      \"code\": \"react@^18.3.1, vitest@^4.0.15, vite@^5.4.11, etc.\"\n    }\n  ],\n  \"riskScore\": 72,\n  \"recommendations\": [\n    \"CRITICAL: Implement authentication mechanism - add JWT/OAuth token handling with Authorization headers to all api.js methods\",\n    \"CRITICAL: URL-encode query parameters - use URLSearchParams or encodeURIComponent() for date parameter in blocks() method\",\n    \"CRITICAL: Add CSRF token headers to all mutating requests (POST/PATCH/DELETE) - implement CSRF middleware in backend, send token with each request\",\n    \"HIGH: Implement input validation layer - validate habit_id, date formats, body structure before sending to backend\",\n    \"HIGH: Sanitize error responses - don't expose backend error details to frontend; use generic error messages\",\n    \"MEDIUM: Add Content-Security-Policy headers to prevent XSS (configure in backend)\",\n    \"MEDIUM: Implement rate limiting on client (with exponential backoff) and enforce on backend\",\n    \"MEDIUM: Add Origin/Referer validation in backend for all cross-origin requests\",\n    \"LOW: Run 'npm audit' and document dependency security baseline; enable Dependabot/snyk checks\",\n    \"LOW: Add request logging/monitoring to detect suspicious API patterns (brute force, scanner activity)\",\n    \"REVIEW: Ensure backend implements proper permission checks - frontend alone cannot enforce authorization\"\n  ]\n}\n```\n\n**Key Findings:**\n\n**Risk Score: 72/100** — Authentication gap + URL injection = high-risk. Frontend has no auth mechanism, meaning backend must enforce all security. URL parameter injection in `blocks()` allows query tampering.\n\n**Must-fix before production:**\n1. Add auth (JWT/OAuth with Authorization headers)\n2. URL-encode the `date` parameter using `encodeURIComponent(date)`\n3. Add CSRF tokens to mutating requests\n4. Don't expose backend error details to frontend\n\nBackend code review required — frontend assumes backend validates all access control, but backend code not shown.\n",
+  "parsedOutput": {
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "file": "frontend/src/api.js",
+        "line": 40,
+        "description": "Unencoded query parameter injection: blocks() method directly interpolates date parameter into URL without URL encoding. Allows query string injection.",
+        "code": "blocks: (date) => req(`/api/blocks${date ? `?date=${date}` : \"\"}`)"
+      },
+      {
+        "severity": "high",
+        "file": "frontend/src/api.js",
+        "line": 1,
+        "description": "No authentication mechanism: All API calls lack authorization headers. No visible token/API key handling. Complete absence of auth enforcement.",
+        "code": "All methods in api.js missing Authorization headers or token management"
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 9,
+        "description": "Error information disclosure: Server error details are directly exposed to frontend. Backend error messages may leak sensitive information (paths, DB structure, config).",
+        "code": "detail = (await res.json()).detail || detail; throw new Error(...)"
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 28,
+        "description": "Missing CSRF protection: POST/PATCH/DELETE requests have no CSRF tokens. Vulnerable to cross-site request forgery attacks.",
+        "code": "vaultFund, habitCreate, taskDelete, etc. - no CSRF token headers"
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 1,
+        "description": "No input validation: API methods accept parameters without type/format/range validation. Path and body parameters passed directly to req().",
+        "code": "habitCheckin(id, body), blockCreate(body), etc. - no validation"
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/vite.config.js",
+        "line": 14,
+        "description": "Proxy changeOrigin=true may mask CORS issues during development. Ensure backend validates origins properly in production.",
+        "code": "proxy: { '/api': { target: 'http://localhost:8200', changeOrigin: true } }"
+      },
+      {
+        "severity": "low",
+        "file": "frontend/package.json",
+        "line": 1,
+        "description": "No npm audit baseline documented. Dependency versions should be audited for CVEs. Current versions appear recent but need verification.",
+        "code": "react@^18.3.1, vitest@^4.0.15, vite@^5.4.11, etc."
+      }
+    ],
+    "riskScore": 72,
+    "recommendations": [
+      "CRITICAL: Implement authentication mechanism - add JWT/OAuth token handling with Authorization headers to all api.js methods",
+      "CRITICAL: URL-encode query parameters - use URLSearchParams or encodeURIComponent() for date parameter in blocks() method",
+      "CRITICAL: Add CSRF token headers to all mutating requests (POST/PATCH/DELETE) - implement CSRF middleware in backend, send token with each request",
+      "HIGH: Implement input validation layer - validate habit_id, date formats, body structure before sending to backend",
+      "HIGH: Sanitize error responses - don't expose backend error details to frontend; use generic error messages",
+      "MEDIUM: Add Content-Security-Policy headers to prevent XSS (configure in backend)",
+      "MEDIUM: Implement rate limiting on client (with exponential backoff) and enforce on backend",
+      "MEDIUM: Add Origin/Referer validation in backend for all cross-origin requests",
+      "LOW: Run 'npm audit' and document dependency security baseline; enable Dependabot/snyk checks",
+      "LOW: Add request logging/monitoring to detect suspicious API patterns (brute force, scanner activity)",
+      "REVIEW: Ensure backend implements proper permission checks - frontend alone cannot enforce authorization"
+    ]
+  },
+  "durationMs": 35972,
+  "model": "haiku",
+  "sandboxMode": "strict",
+  "workerType": "audit",
+  "timestamp": "2026-07-09T17:36:46.120Z",
+  "executionId": "audit_1783618570148_0x8gem"
+}

@@ -1,0 +1,117 @@
+[2026-07-09T19:00:21.549Z] RESULT
+============================================================
+{
+  "success": true,
+  "output": "Based on comprehensive analysis of the codebase, here's the security report:\n\n```json\n{\n  \"vulnerabilities\": [\n    {\n      \"severity\": \"high\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 6,\n      \"category\": \"Authentication/Authorization\",\n      \"description\": \"No authentication mechanism implemented. API client sends no Authorization headers, JWT tokens, or credentials. All endpoints accessible without authentication.\"\n    },\n    {\n      \"severity\": \"high\",\n      \"file\": \"backend/app.py\",\n      \"line\": 45,\n      \"category\": \"Authentication/Authorization\",\n      \"description\": \"No authentication middleware configured. FastAPI app has CORS but no auth layer protecting endpoints. All routes publicly accessible.\"\n    },\n    {\n      \"severity\": \"high\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 1,\n      \"category\": \"CSRF Protection\",\n      \"description\": \"No CSRF tokens on state-changing requests (POST, PATCH, DELETE). Vulnerable to cross-site request forgery attacks.\"\n    },\n    {\n      \"severity\": \"high\",\n      \"file\": \"backend/routers/habits.py\",\n      \"line\": 66,\n      \"category\": \"SQL Injection\",\n      \"description\": \"Dynamic SQL query building with user-controlled field names. While using parameterized queries for values, the UPDATE clause structure is built with f-strings. Risk: if field validation fails, could inject SQL.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 11,\n      \"category\": \"Information Disclosure\",\n      \"description\": \"Server error details exposed to client. Error messages from backend are captured and thrown, potentially leaking sensitive information about API structure or database errors.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"backend/app.py\",\n      \"line\": 45,\n      \"category\": \"CORS Configuration\",\n      \"description\": \"Permissive CORS headers: allow_origins hardcoded, allow_credentials=True, allow_headers=['*']. Should restrict headers and origins dynamically per environment.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"frontend/src/api.js\",\n      \"line\": 16,\n      \"category\": \"Input Validation\",\n      \"description\": \"No response validation. Frontend doesn't validate response schemas from backend. Could process unexpected data types or missing fields.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"backend/routers/habits.py\",\n      \"line\": 59,\n      \"category\": \"Input Validation\",\n      \"description\": \"URL path parameters (hid) used directly without strict format validation. Only checked for existence, not format or length constraints.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"file\": \"backend/app.py\",\n      \"line\": 1,\n      \"category\": \"Rate Limiting\",\n      \"description\": \"No rate limiting configured on API endpoints. No protection against brute force, DoS, or abuse.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"file\": \"backend/app.py\",\n      \"line\": 42,\n      \"category\": \"Missing Security Headers\",\n      \"description\": \"No security headers configured: X-Frame-Options, X-Content-Type-Options, Content-Security-Policy, Strict-Transport-Security, or X-XSS-Protection.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"file\": \"frontend/package.json\",\n      \"line\": 8,\n      \"category\": \"Dependency Versioning\",\n      \"description\": \"React 18.3.1 may need update. Check npm audit for known vulnerabilities in current lock file.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"file\": \"backend/database.py\",\n      \"line\": 241,\n      \"category\": \"Configuration\",\n      \"description\": \"Database file stored next to application code. Should be configurable to separate code and data directories in production.\"\n    }\n  ],\n  \"riskScore\": 78,\n  \"recommendations\": [\n    \"CRITICAL: Implement authentication (JWT or session-based) with middleware on all API endpoints. Add login/registration endpoints.\",\n    \"CRITICAL: Add CSRF protection middleware. Implement CSRF token generation and validation on state-changing requests.\",\n    \"HIGH: Refactor dynamic SQL in habits.py line 66. Use explicit column whitelisting or SQLAlchemy ORM instead of f-string building.\",\n    \"HIGH: Implement authorization checks per resource. Validate user ownership before CRUD operations.\",\n    \"MEDIUM: Add request/response validation schemas. Use Pydantic for strict type checking on both sides.\",\n    \"MEDIUM: Implement rate limiting (e.g., slowapi) to prevent abuse and DoS attacks.\",\n    \"MEDIUM: Configure environment-based security settings. Move hardcoded CORS origins, API URLs, and DB paths to .env files.\",\n    \"MEDIUM: Add security headers middleware in FastAPI (X-Frame-Options, X-Content-Type-Options, CSP, etc).\",\n    \"MEDIUM: Sanitize and limit error details sent to client. Log full errors server-side, return generic messages to client.\",\n    \"MEDIUM: Enable HTTPS in production. Set SameSite=Strict on cookies, use secure flag.\",\n    \"LOW: Run 'npm audit' and 'pip audit' regularly. Update dependencies quarterly.\",\n    \"LOW: Separate database file from application code directory. Use environment variable for DB_PATH in production.\",\n    \"LOW: Add input length and format validation on all string fields (name, icon, color, etc) beyond Pydantic min_length.\",\n    \"LOW: Implement request logging and security audit trail for all mutations to track changes and access patterns.\"\n  ]\n}\n```\n\n**Key Findings:**\n\n**Blocker Issues (High):**\n- App has zero authentication—no login, no user isolation, no credentials\n- All data accessible by anyone with network access\n- CSRF unprotected; cross-site attacks can modify your data\n- SQL query building uses f-strings (safer than concatenation but still risky)\n\n**Next Steps:**\n1. Add user authentication (JWT recommended)\n2. Add CSRF middleware + token validation\n3. Add authorization checks (user can only access their own data)\n4. Refactor SQL queries to eliminate dynamic string building\n5. Run `npm audit` and `pip audit` to scan for dependency vulnerabilities\n6. Add rate limiting to prevent abuse\n\nRisk score 78/100 reflects high severity auth gap balanced against small, isolated codebase with limited attack surface.\n",
+  "parsedOutput": {
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "file": "frontend/src/api.js",
+        "line": 6,
+        "category": "Authentication/Authorization",
+        "description": "No authentication mechanism implemented. API client sends no Authorization headers, JWT tokens, or credentials. All endpoints accessible without authentication."
+      },
+      {
+        "severity": "high",
+        "file": "backend/app.py",
+        "line": 45,
+        "category": "Authentication/Authorization",
+        "description": "No authentication middleware configured. FastAPI app has CORS but no auth layer protecting endpoints. All routes publicly accessible."
+      },
+      {
+        "severity": "high",
+        "file": "frontend/src/api.js",
+        "line": 1,
+        "category": "CSRF Protection",
+        "description": "No CSRF tokens on state-changing requests (POST, PATCH, DELETE). Vulnerable to cross-site request forgery attacks."
+      },
+      {
+        "severity": "high",
+        "file": "backend/routers/habits.py",
+        "line": 66,
+        "category": "SQL Injection",
+        "description": "Dynamic SQL query building with user-controlled field names. While using parameterized queries for values, the UPDATE clause structure is built with f-strings. Risk: if field validation fails, could inject SQL."
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 11,
+        "category": "Information Disclosure",
+        "description": "Server error details exposed to client. Error messages from backend are captured and thrown, potentially leaking sensitive information about API structure or database errors."
+      },
+      {
+        "severity": "medium",
+        "file": "backend/app.py",
+        "line": 45,
+        "category": "CORS Configuration",
+        "description": "Permissive CORS headers: allow_origins hardcoded, allow_credentials=True, allow_headers=['*']. Should restrict headers and origins dynamically per environment."
+      },
+      {
+        "severity": "medium",
+        "file": "frontend/src/api.js",
+        "line": 16,
+        "category": "Input Validation",
+        "description": "No response validation. Frontend doesn't validate response schemas from backend. Could process unexpected data types or missing fields."
+      },
+      {
+        "severity": "medium",
+        "file": "backend/routers/habits.py",
+        "line": 59,
+        "category": "Input Validation",
+        "description": "URL path parameters (hid) used directly without strict format validation. Only checked for existence, not format or length constraints."
+      },
+      {
+        "severity": "medium",
+        "file": "backend/app.py",
+        "line": 1,
+        "category": "Rate Limiting",
+        "description": "No rate limiting configured on API endpoints. No protection against brute force, DoS, or abuse."
+      },
+      {
+        "severity": "low",
+        "file": "backend/app.py",
+        "line": 42,
+        "category": "Missing Security Headers",
+        "description": "No security headers configured: X-Frame-Options, X-Content-Type-Options, Content-Security-Policy, Strict-Transport-Security, or X-XSS-Protection."
+      },
+      {
+        "severity": "low",
+        "file": "frontend/package.json",
+        "line": 8,
+        "category": "Dependency Versioning",
+        "description": "React 18.3.1 may need update. Check npm audit for known vulnerabilities in current lock file."
+      },
+      {
+        "severity": "low",
+        "file": "backend/database.py",
+        "line": 241,
+        "category": "Configuration",
+        "description": "Database file stored next to application code. Should be configurable to separate code and data directories in production."
+      }
+    ],
+    "riskScore": 78,
+    "recommendations": [
+      "CRITICAL: Implement authentication (JWT or session-based) with middleware on all API endpoints. Add login/registration endpoints.",
+      "CRITICAL: Add CSRF protection middleware. Implement CSRF token generation and validation on state-changing requests.",
+      "HIGH: Refactor dynamic SQL in habits.py line 66. Use explicit column whitelisting or SQLAlchemy ORM instead of f-string building.",
+      "HIGH: Implement authorization checks per resource. Validate user ownership before CRUD operations.",
+      "MEDIUM: Add request/response validation schemas. Use Pydantic for strict type checking on both sides.",
+      "MEDIUM: Implement rate limiting (e.g., slowapi) to prevent abuse and DoS attacks.",
+      "MEDIUM: Configure environment-based security settings. Move hardcoded CORS origins, API URLs, and DB paths to .env files.",
+      "MEDIUM: Add security headers middleware in FastAPI (X-Frame-Options, X-Content-Type-Options, CSP, etc).",
+      "MEDIUM: Sanitize and limit error details sent to client. Log full errors server-side, return generic messages to client.",
+      "MEDIUM: Enable HTTPS in production. Set SameSite=Strict on cookies, use secure flag.",
+      "LOW: Run 'npm audit' and 'pip audit' regularly. Update dependencies quarterly.",
+      "LOW: Separate database file from application code directory. Use environment variable for DB_PATH in production.",
+      "LOW: Add input length and format validation on all string fields (name, icon, color, etc) beyond Pydantic min_length.",
+      "LOW: Implement request logging and security audit trail for all mutations to track changes and access patterns."
+    ]
+  },
+  "durationMs": 76331,
+  "model": "haiku",
+  "sandboxMode": "strict",
+  "workerType": "audit",
+  "timestamp": "2026-07-09T19:00:21.549Z",
+  "executionId": "audit_1783623545218_uyjrmw"
+}
